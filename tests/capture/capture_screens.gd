@@ -87,6 +87,10 @@ func _run() -> void:
 	game.state.advView = "exped"
 	await _shot("exped")
 	game.state.bestStage = 1; game.state.exped = {}
+	game.state.eggs = 3; game.state.pets = {"p_sheep": 2, "p_fox": 1, "p_owl": 1}; game.state.pet = "p_sheep"
+	game.state.advView = "pet"
+	await _wait(20)
+	await _shot("pets")
 	game.state.advView = "dungeon"
 	game.enter_tower()
 	await _wait(60)

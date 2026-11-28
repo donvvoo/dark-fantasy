@@ -244,6 +244,8 @@ func _press(id: String) -> void:
 		"wday": Game.enter_wday()
 		"tower": Game.enter_tower()
 		"av": s.advView = v
+		"hatch": Game.hatch()
+		"pet": Game.set_pet(v)
 		"ex": Game.claim_exped(v) if Game.exped_left(v) == 0.0 else Game.start_exped(v)
 		"trial": Game.start_trial()
 		"spirit":
@@ -307,9 +309,12 @@ func buttons() -> Array:
 				b.append({"id": "store", "x": W - 80, "y": P + 104, "w": 68, "h": 38})
 			for i in 2: b.append({"id": "merge:" + ["weapon", "armor"][i], "x": W - 122, "y": P + 162 + i * 30, "w": 110, "h": 28})
 		"adv":
-			var views := [["dungeon", "던전 · 탑"], ["exped", "원정"], ["rank", "승급 · 정령"]]
-			for i in 3: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 116, "y": P + 6, "w": 112, "h": 24})
-			if s.get("advView", "dungeon") == "exped":
+			var views := [["dungeon", "던전 · 탑"], ["exped", "원정"], ["pet", "펫"], ["rank", "승급 · 정령"]]
+			for i in 4: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 87, "y": P + 6, "w": 83, "h": 24})
+			if s.get("advView", "dungeon") == "pet":
+				b.append({"id": "hatch", "x": W - 96, "y": P + 40, "w": 86, "h": 36})
+				for i in Game.PETS.size(): b.append({"id": "pet:" + Game.PETS[i].id, "x": 8 + (i % 2) * 174, "y": P + 82 + (i / 2) * 48, "w": 170, "h": 44})
+			elif s.get("advView", "dungeon") == "exped":
 				for i in Game.EXPEDS.size(): b.append({"id": "ex:" + Game.EXPEDS[i].id, "x": W - 96, "y": P + 39 + i * 47, "w": 86, "h": 38})
 			elif s.get("advView", "dungeon") == "dungeon":
 				for i in 3: b.append({"id": ["dungeon", "wday", "tower"][i], "x": W - 98, "y": P + 42 + i * 62, "w": 88, "h": 46})
@@ -773,6 +778,10 @@ func _draw_field() -> void:
 		var a: float = minf(1.0, s.buffs.sanct) * 0.12
 		px.rect(20, HUD_H, 180, gy - HUD_H, Color(1, 0.91, 0.65, a))
 	var order := hero_order()
+	if s.pet != null and Game.pet_lv(s.pet) > 0 and not order.is_empty():
+		var w := px.frame_count(s.pet, "walk")
+		var fr := {"anim": "walk", "frame": 1 + int(t * Game.tune("walkFps") * 0.8) % (w - 1)} if w > 1 else {}
+		px.sprite(s.pet, hero_x(order[0]) + 34, gy + 2, fr)   # the pet trots just ahead of the front hero
 	order.reverse()
 	for id in order:
 		var an: float = s.anim[id]
@@ -1040,7 +1049,7 @@ func _draw_strip() -> void:
 	px.rect(0, FIELD_B + 2, W, 1, PAL.black)
 	var e = s.enemy
 	if s.mode == "stage" and e != null and e.boss and e.dead == 0:
-		var total := Game.tune("bossTime") + Game.frost_bonus()
+		var total := Game.tune("bossTime") + Game.frost_bonus() + Game.pet_bonus("p_ghost")
 		bar(8, FIELD_B + 6, W - 16, 6, s.bossT / total, Color("ff4a4a") if s.bossT / total < 0.3 else PAL.threat, Color("2a1010"))
 	elif s.mode == "stage":
 		var n := int(Game.tune("killsPerStage"))
@@ -1094,7 +1103,7 @@ func _tab_alert(tab: String) -> bool:
 			for h in Game.HEROES:
 				if s.lv[h.id] > 0 and Game.can_evolve(h.id): return true
 			return false
-		"adv": return Game.exped_ready() or s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
+		"adv": return Game.exped_ready() or s.eggs > 0 or s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
 		"quest": return Game.quest_alert()
 	return false
 
@@ -1214,7 +1223,28 @@ func _draw_adventure() -> void:
 		px.text(bt.label, bt.x + bt.w / 2, bt.y + bt.h / 2, 11, PAL.ink if on else PAL.muted)
 	if view == "dungeon": _draw_dungeons(P + 36)
 	elif view == "exped": _draw_expeds(P + 36)
+	elif view == "pet": _draw_pets(P + 36)
 	else: _draw_rank(P + 36)
+
+## Pets: hatch eggs, every pet adds its bonus per level, tap one to have it follow the party.
+func _draw_pets(y: float) -> void:
+	var s := Game.state
+	card(8, y, W - 16, 44, PAL.trim, Color("fff3d0"))
+	var egg := px.texture("pet_egg")
+	if egg != null: draw_texture(egg, Vector2(14, y + 6))
+	px.text("펫 알 %d개" % s.eggs, 52, y + 14, 11, PAL.ink, "left")
+	px.text("원정·요일 던전·챕터 보스에서 얻는다", 52, y + 30, 11, PAL.muted, "left", false)
+	button(_btn("hatch"), "부화", "", s.eggs > 0, s.eggs > 0)
+	for i in Game.PETS.size():
+		var p: Dictionary = Game.PETS[i]
+		var b := _btn("pet:" + p.id)
+		var lv := Game.pet_lv(p.id)
+		var on: bool = s.pet == p.id
+		card(b.x, b.y, b.w, b.h, PAL.trim if on else (Color("8a5ac8") if lv > 0 else Color("b8a888")), Color("fff1c8") if on else PAL.leather_hi)
+		px.sprite(p.id, b.x + 24, b.y + b.h - 2, {"dark": lv == 0})
+		px.text((p.name + " Lv%d" % lv) if lv > 0 else "???", b.x + 50, b.y + 13, 11, PAL.ink if lv > 0 else PAL.dim, "left")
+		if lv > 0: px.text(Game.pet_desc(i) + (" · 동행" if on else ""), b.x + 50, b.y + 30, 11, PAL.trim_hi if on else PAL.gem, "left", false)
+		else: px.text("알에서 태어난다", b.x + 50, b.y + 30, 11, PAL.dim, "left", false)
 
 ## Expeditions: four places opened by chapter progress, two at a time, real hours, a bonus hero.
 func _draw_expeds(y: float) -> void:

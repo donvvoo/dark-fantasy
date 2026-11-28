@@ -93,6 +93,17 @@ const EXPEDS := [
 	{"id": "vein", "name": "화산 광맥", "zone": 3, "hours": 8, "hero": "pyro", "res": ["stones", "souls"]},
 ]
 
+## Pets: hatched from eggs, every pet owned adds its bonus per level (a collection), one follows
+## the party. `k` names the per-level value in balance.json.
+const PETS := [
+	{"id": "p_sheep", "name": "솜뭉치 양", "desc": "금화 +%d%%", "k": "petGold"},
+	{"id": "p_squirrel", "name": "도토리 다람쥐", "desc": "탭 피해 +%d%%", "k": "petTap"},
+	{"id": "p_ghost", "name": "꼬마 유령", "desc": "보스 제한시간 +%d초", "k": "petBossTime"},
+	{"id": "p_salamander", "name": "아기 불도마뱀", "desc": "파티 피해 +%d%%", "k": "petDamage"},
+	{"id": "p_owl", "name": "밤부엉이", "desc": "원정 보상 +%d%%", "k": "petExped"},
+	{"id": "p_fox", "name": "수정 여우", "desc": "치명타 확률 +%d%%", "k": "petCrit"},
+]
+
 ## Evolution costumes: index 0 is the starting outfit, 1 from costumeStars1 stars, 2 from costumeStars2.
 ## Sprites are <id>_t1 / <id>_t2 (tools/charmaker/costume.py recolours the outfit only).
 const COSTUMES := {
@@ -138,7 +149,7 @@ const ACH := [
 ]
 const RES_NAMES := {"stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["pets", "pet", "eggs", "story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
@@ -184,7 +195,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
 		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
-		"exped": {}, "story": [], "storyQ": [],
+		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0,
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -270,12 +281,12 @@ func relic_mult(i: int) -> float:
 	return tune(RELICS[i].k) if i == 4 else 1.0 + tune(RELICS[i].k)
 
 func party_mult() -> float:
-	return relic_mult(1) * relic_mult(4) * (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
+	return relic_mult(1) * relic_mult(4) * (1.0 + pet_bonus("p_salamander")) * (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
 		* pow(tune("rankBonus"), state.rank) * (1.0 + fire_bonus()) \
 		* ((1.0 + tune("sanctBoost") * skill_k("sanct")) if state.buffs.sanct > 0 else 1.0)
 
 func gold_mult() -> float:
-	return relic_mult(0) * (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
+	return relic_mult(0) * (1.0 + pet_bonus("p_sheep")) * (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
 
 func milestone_mult(lv: int) -> float:
 	var m := 1.0
@@ -305,7 +316,7 @@ func total_dps() -> float:
 func tap_damage() -> float:
 	var lv: int = state.lv.knight
 	var base := (tune("tapBase") + lv * tune("tapPerLevel")) * milestone_mult(lv) * star_mult("knight") * party_mult() + total_dps() * tune("tapDpsShare")
-	base *= relic_mult(2)
+	base *= relic_mult(2) * (1.0 + pet_bonus("p_squirrel"))
 	return base * 3.0 * skill_k("cry") if state.buffs.cry > 0 else base
 
 func kill_gold(s: int, boss: bool) -> float:
@@ -333,7 +344,7 @@ func exped_left(id: String) -> float:
 func exped_reward(e: Dictionary) -> Dictionary:
 	var b: int = state.bestStage
 	var h := float(e.hours)
-	var bonus := 1.0 + tune("expedStarBonus") * int(state.stars.get(e.hero, 0))
+	var bonus := (1.0 + tune("expedStarBonus") * int(state.stars.get(e.hero, 0))) * (1.0 + pet_bonus("p_owl"))
 	var r := {}
 	for res in e.res:
 		match res:
@@ -358,12 +369,53 @@ func claim_exped(id: String) -> void:
 		return
 	var e := exped_by_id(id)
 	state.exped.erase(id)
-	popup("원정 귀환: " + e.name, [grant(exped_reward(e))], C_GOLD)
+	var lines := [grant(exped_reward(e))]
+	if rng.randf() < tune("petEggExped"):
+		state.eggs += 1
+		lines.append("펫 알을 주워 왔다!")
+	popup("원정 귀환: " + e.name, lines, C_GOLD)
 
 func exped_ready() -> bool:
 	for id in state.exped:
 		if exped_left(id) == 0.0: return true
 	return false
+
+# ---- Pets ---------------------------------------------------------------------------------
+
+func pet_lv(id: String) -> int: return int(state.pets.get(id, 0))
+## The total of one pet bonus (0 when not owned). Example: pet_bonus("p_sheep") -> 0.2 at level 2.
+func pet_bonus(id: String) -> float:
+	for p in PETS:
+		if p.id == id: return tune(p.k) * pet_lv(id)
+	return 0.0
+func pet_desc(i: int, lv: int = -1) -> String:
+	var p: Dictionary = PETS[i]
+	var v := tune(p.k) * (pet_lv(p.id) if lv < 0 else lv)
+	return p.desc % (int(v) if p.id == "p_ghost" else int(round(v * 100)))
+func crit_chance() -> float: return tune("critChance") + pet_bonus("p_fox")
+
+## Hatches an egg: a pet not owned yet if any is left, else a level for a random owned one (max petMaxLv).
+func hatch() -> void:
+	if state.eggs <= 0:
+		sfx("deny")
+		return
+	state.eggs -= 1
+	var fresh := PETS.filter(func(p): return pet_lv(p.id) == 0)
+	var grow := PETS.filter(func(p): return pet_lv(p.id) > 0 and pet_lv(p.id) < int(tune("petMaxLv")))
+	var pool: Array = fresh if not fresh.is_empty() else grow
+	if pool.is_empty():
+		state.souls += int(tune("petSoulsBack"))
+		popup("알이 영혼석으로 변했다", ["모든 펫이 최고 레벨이다 · 영혼석 +%d" % int(tune("petSoulsBack"))], C_SOUL)
+		return
+	var p: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+	state.pets[p.id] = pet_lv(p.id) + 1
+	if state.pet == null: state.pet = p.id
+	var i := PETS.find(p)
+	popup(("새 펫: " if pet_lv(p.id) == 1 else "펫 성장: ") + p.name, ["Lv%d · %s" % [pet_lv(p.id), pet_desc(i)]], C_TRIM_HI)
+	sfx("join")
+
+func set_pet(id: String) -> void:
+	if pet_lv(id) > 0: state.pet = id
 
 func costume_tier(id: String) -> int:
 	var st := int(state.stars.get(id, 0))
@@ -454,7 +506,7 @@ func spawn_enemy(instant: bool) -> void:
 		hp = enemy_hp(s, boss)
 		if boss:
 			if not is_abyss(s): story("boss%d" % chapter_of(s))
-			state.bossT = tune("bossTime") + frost_bonus()
+			state.bossT = tune("bossTime") + frost_bonus() + pet_bonus("p_ghost")
 			toast("보스 출현: %s" % kind.name, C_THREAT)
 			sfx("boss")
 	state.enemy = {"kind": kind, "boss": boss, "hp": hp, "max": hp, "x": 0.0 if instant else 1.0, "flash": 0.0, "dead": 0.0, "lunge": 0.0, "kb": 0.0}
@@ -523,9 +575,10 @@ func _win_relic(stage: int) -> void:
 	var i := chapter_of(stage) - 1
 	if has_relic(i): return
 	state.relics.append(i)
+	state.eggs += 1
 	story("down%d" % (i + 1))
 	var next := "심연이 열렸다 · 심연 1층으로" if is_abyss(state.stage) else "챕터 %d · %s 시작" % [chapter_of(state.stage), ZONE_NAMES[zone_index(state.stage)]]
-	popup(("마왕 토벌! " if i == RELICS.size() - 1 else "") + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지)", next], C_TRIM_HI)
+	popup(("마왕 토벌! " if i == RELICS.size() - 1 else "") + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지) · 펫 알 +1", next], C_TRIM_HI)
 	sfx("rankup")
 
 func advance_stage() -> void:
@@ -652,6 +705,8 @@ func enter_wday() -> void:
 
 func win_wday() -> void:
 	var got := grant(wday_reward())
+	state.eggs += 1
+	got += " · 펫 알 +1"
 	leave_mode(true)
 	count("dungeons")
 	popup("보물 획득!", [got], C_GOLD)
@@ -1088,6 +1143,8 @@ func _fix_numbers() -> void:
 	state.attend.idx = int(state.attend.idx)
 	state.relics = state.relics.map(func(v): return int(v))
 	for k in state.exped: state.exped[k] = float(state.exped[k])
+	for k in state.pets: state.pets[k] = int(state.pets[k])
+	state.eggs = int(state.eggs)
 	for k in state.ult: state.ult[k] = float(state.ult[k])
 	state.impacts = []; state.shake = 0.0; state.hitstop = 0.0; state.combo = 0; state.comboT = 0.0
 	state.cutin = null
@@ -1262,7 +1319,7 @@ func tap_attack(enemy_x: float, auto: bool = false) -> void:
 		state.combo += 1
 		state.comboT = tune("comboWindow")
 		feel(tune("shakeTap"), tune("hitstopTap"))
-	var crit := rng.randf() < 0.08
+	var crit := rng.randf() < crit_chance()
 	damage(dmg * 3.0 if crit else dmg, crit, C_TORCH_HI if crit else C_INK, enemy_x)
 	state.anim.knight = tune("attackAnimTime")
 	state.sparks.append({"x": enemy_x, "y": -30.0, "vx": 0.0, "vy": 0.0, "t": 0.0, "slash": true})
