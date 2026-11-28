@@ -31,7 +31,7 @@ func _initialize() -> void:
 	check(main._bgm_wanted() == "bgm_boss", "boss music")
 	game.state.mode = "tower"
 	check(main._bgm_wanted() == "bgm_dungeon", "side-mode music")
-	for t in ["bgm_title", "bgm_boss", "bgm_dungeon", "bgm_castle"]:
+	for t in ["bgm_title", "bgm_field", "bgm_boss", "bgm_dungeon", "bgm_castle"]:
 		check(ResourceLoader.exists("res://assets/audio/bgm/%s.ogg" % t), "track " + t)
 	game.state.mode = "stage"; game.state.enemy = null
 	print("audio wiring: %d failed" % fails)
