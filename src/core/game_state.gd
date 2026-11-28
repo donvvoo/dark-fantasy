@@ -493,7 +493,7 @@ func hatch() -> void:
 	if state.pet == null: state.pet = p.id
 	var i := PETS.find(p)
 	popup(("새 펫: " if pet_lv(p.id) == 1 else "펫 성장: ") + p.name, ["Lv%d · %s" % [pet_lv(p.id), pet_desc(i)]], C_TRIM_HI)
-	sfx("join")
+	sfx("hatch")
 
 func set_pet(id: String) -> void:
 	if pet_lv(id) > 0: state.pet = id
@@ -1123,6 +1123,7 @@ func fire_ult(id: String, enemy_x: float) -> bool:
 			state.fx.append({"kind": "storm", "t": 0.0})
 	state.cutin = {"id": id, "t": 0.0}
 	feel(tune("shakeUlt"), tune("hitstopUlt"))
+	sfx("ult")
 	state.anim[id] = tune("attackAnimTime")
 	count("casts")
 	sfx("rankup")

@@ -123,6 +123,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _update(dt: float) -> void:
+	_update_bgm(dt)
 	if toast.has("t"):
 		toast.t -= dt
 		if toast.t <= 0: toast = {}
@@ -465,14 +466,60 @@ const SFX := {
 	"skill_storm": [80, 0.6, "saw", 0.25], "skill_cry": [150, 0.4, "square", 0.2], "skill_gold": [1046, 0.3, "triangle", 0.15],
 }
 
+const SFX_DIR := "res://assets/audio/sfx/"
+const BGM_DIR := "res://assets/audio/bgm/"
+## Background music volume in dB (effects play at 0 dB).
+const BGM_DB := -9.0
+
+## Effects come from assets/audio/sfx/<name>.wav (made by tools/audio/sfx_synth.py); a beep stands in when a file is missing.
 func _build_sounds() -> void:
-	for i in 8:
+	for i in 10:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
 	for name in SFX:
 		var d: Array = SFX[name]
 		sounds[name] = _tone(d[0], d[1], d[2], d[3])
+	for name in SFX.keys() + ["hatch", "page", "ult"]:
+		if ResourceLoader.exists(SFX_DIR + name + ".wav"): sounds[name] = load(SFX_DIR + name + ".wav")
+	bgm = AudioStreamPlayer.new()
+	bgm.volume_db = BGM_DB
+	add_child(bgm)
+
+# ---- Background music -----------------------------------------------------------------------
+
+var bgm: AudioStreamPlayer
+var bgm_name := ""
+var bgm_fade := 0.0
+
+## Which track fits the screen now: title, a boss fight, a side mode, the dark castle and abyss, or the field.
+func _bgm_wanted() -> String:
+	if scene == "title": return "bgm_title"
+	var s := Game.state
+	if s.mode in ["dungeon", "tower", "wday", "trial"]: return "bgm_dungeon"
+	if s.mode == "stage" and s.enemy != null and s.enemy.boss: return "bgm_boss"
+	return "bgm_castle" if Game.zone_index(s.stage) >= 4 else "bgm_field"
+
+## Fades out the old track (0.5 s) and starts the new one; mute silences music too.
+func _update_bgm(dt: float) -> void:
+	if bgm == null: return
+	var want := _bgm_wanted()
+	if want != bgm_name:
+		bgm_fade += dt
+		bgm.volume_db = BGM_DB - 40.0 * minf(bgm_fade / 0.5, 1.0)
+		if bgm_fade >= 0.5 or not bgm.playing:
+			bgm_fade = 0.0
+			bgm_name = want
+			var st: AudioStream = null
+			for ext in [".ogg", ".mp3"]:
+				if ResourceLoader.exists(BGM_DIR + want + ext): st = load(BGM_DIR + want + ext)
+			if st != null:
+				if "loop" in st: st.loop = true
+				bgm.stream = st
+				bgm.volume_db = BGM_DB
+				bgm.play()
+			else: bgm.stop()
+	bgm.stream_paused = muted
 
 func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -554,7 +601,7 @@ func _comic_tap(p: Vector2) -> void:
 		return
 	comic.shown += 1
 	comic.t = 0.0
-	_play("click")
+	_play("page")
 
 ## Panel rectangles on the page for 1-4 panels: stacked, big-top-plus-two, or a 2x2 grid.
 func _comic_rects(n: int) -> Array:
