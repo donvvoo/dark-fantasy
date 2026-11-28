@@ -63,6 +63,11 @@ func _run() -> void:
 			await _wait(1)
 			print("  frame %d mem MB %d" % [k, OS.get_static_memory_usage() / 1048576])
 		await _shot("zone-" + z[1])
+	for z in [[13, "monster-forest"], [20, "boss-ch2"], [47, "monster-castle"], [50, "boss-ch5"]]:
+		game.state.stage = z[0]; game.state.bestStage = z[0]; game.state.farming = false
+		game.state.enemy = null; game.spawn_enemy(true)
+		await _wait(30)
+		await _shot(z[1])
 	game.state.stage = 23; game.state.bestStage = 23; game.state.relics = [0, 1]
 	main.scene = "map"
 	await _shot("map")
