@@ -107,7 +107,7 @@ const PETS := [
 ## Evolution costumes: index 0 is the starting outfit, 1 from costumeStars1 stars, 2 from costumeStars2.
 ## Sprites are <id>_t1 / <id>_t2 (tools/charmaker/costume.py recolours the outfit only).
 const COSTUMES := {
-	"knight": ["기본 갑옷", "백은 기사", "흑금 성기사"],
+	"knight": ["시골 청년", "견습 검사", "왕국 기사"],
 	"archer": ["숲의 망토", "가을 숲 사수", "달빛 숲의 사수"],
 	"cleric": ["순백의 법의", "벚꽃 사제", "성광의 대사제"],
 	"pyro": ["밤하늘 로브", "별빛 마도사", "심홍 대마법사"],

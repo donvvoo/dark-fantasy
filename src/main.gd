@@ -597,7 +597,7 @@ func _draw_map() -> void:
 			px.rect(tx - 1, ty - 1, 98, ch - 18, PAL_PANEL.black)
 			var crop: Vector2 = MAP_CROP[zi]
 			draw_texture_rect_region(bg, Rect2(tx, ty, 96, ch - 20), Rect2(crop.x, crop.y, 96, ch - 20), Color.WHITE if open else Color(0.25, 0.25, 0.3))
-		if zi == here: px.portrait("knight", tx + 28, ty + 8, false)
+		if zi == here: px.portrait(Game.hero_sprite("knight"), tx + 28, ty + 8, false)
 		var title := ("심연" if abyss else "챕터 %d · %s" % [zi + 1, Game.ZONE_NAMES[zi]]) if open else "???"
 		px.text(title, tx + 104, y + 14, 11, PAL.ink if open else PAL.dim, "left")
 		var sub: String
@@ -728,7 +728,7 @@ func _draw_title() -> void:
 	px.sprite("cleric", 70, feet)
 	px.sprite("pyro", 120, feet)
 	px.sprite("archer", 172, feet)
-	px.sprite("knight", 226, feet + bob * 0)
+	px.sprite("knight_t2", 226, feet + bob * 0)
 	px.sprite("spirit_fire", 268, 338 + roundi(sin(t * 3) * 3))
 	# the name plate
 	px.nine("ui_panel", 16, 22, W - 32, 104)
