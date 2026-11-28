@@ -450,6 +450,16 @@ func sword_icon(x: float, y: float, c: Color) -> void:
 	px.bitmap(BM.sword, x - 12, y - 12, pal, 2)
 func armor_icon(x: float, y: float, c: Color) -> void:
 	px.bitmap(BM.armor, x - 12, y - 12, {"k": Color("120f12"), "c": c, "w": Color(1, 1, 1, 0.6)}, 2)
+## A weapon or armour picture for rarity r (0 common .. 3 legend), centred on x, y; r < 0 draws a
+## faded common one for an empty slot. Example: gear_icon("weapon", 30, 120, 2)
+func gear_icon(slot: String, x: float, y: float, r: int) -> void:
+	var t := px.texture("gear_%s_%d" % [slot, maxi(r, 0)])
+	if t == null:
+		if slot == "weapon": sword_icon(x, y, Game.RARITY[maxi(r, 0)].color)
+		else: armor_icon(x, y, Game.RARITY[maxi(r, 0)].color)
+		return
+	draw_texture(t, Vector2(roundf(x - t.get_width() / 2.0), roundf(y - t.get_height() / 2.0)), Color(1, 1, 1, 0.3) if r < 0 else Color.WHITE)
+
 func stars(x: float, y: float, n: int) -> void:
 	for i in n: px.bitmap(BM.star, x + i * 6, y, ICON_PAL.star, 1)
 
@@ -971,12 +981,11 @@ func _gear_card(x: float, y: float, w: float, item, slot: String) -> void:
 	var c: Color = Game.RARITY[item.r].color if item != null else PAL.dim
 	card(x, y, w, 80, c if item != null else Color("b8a888"), PAL.leather_hi)
 	px.text("무기" if slot == "weapon" else "갑옷", x + 8, y + 10, 11, PAL.muted, "left", false)
-	if slot == "weapon": sword_icon(x + 22, y + 32, c)
-	else: armor_icon(x + 22, y + 32, c)
+	gear_icon(slot, x + 22, y + 32, item.r if item != null else -1)
 	if item == null:
 		px.text("비어 있음", x + 42, y + 32, 11, PAL.dim, "left")
 		return
-	px.text(Game.RARITY[item.r].name + (" +%d" % item.plus if item.plus > 0 else ""), x + 42, y + 24, 11, c, "left")
+	px.text(Game.RARITY[item.r].name + (" +%d" % item.plus if item.plus > 0 else ""), x + 42, y + 24, 11, _on_cream(c), "left")
 	px.text(("피해 +%d%%" if slot == "weapon" else "금화 +%d%%") % Game.gear_pct(slot), x + 42, y + 38, 11, PAL.torch_hi, "left")
 
 func _draw_gear() -> void:
@@ -996,9 +1005,8 @@ func _draw_gear() -> void:
 	var d = s.drop
 	card(8, P + 92, W - 16, 62, Game.RARITY[d.r].color if d != null else Color("b8a888"), PAL.leather_hi)
 	if d != null:
-		if d.slot == "weapon": sword_icon(30, P + 122, Game.RARITY[d.r].color)
-		else: armor_icon(30, P + 122, Game.RARITY[d.r].color)
-		px.text("새 %s %s" % [Game.RARITY[d.r].name, "무기" if d.slot == "weapon" else "갑옷"], 50, P + 108, 11, Game.RARITY[d.r].color, "left")
+		gear_icon(d.slot, 30, P + 122, d.r)
+		px.text("새 %s %s" % [Game.RARITY[d.r].name, "무기" if d.slot == "weapon" else "갑옷"], 50, P + 108, 11, _on_cream(Game.RARITY[d.r].color), "left")
 		px.text(d.name, 50, P + 123, 11, PAL.ink, "left", false)
 		var diff: int = d.pct - Game.gear_pct(d.slot)
 		px.text("지금보다 %s%d%%" % ["+" if diff >= 0 else "", diff], 50, P + 138, 11, PAL.good if diff >= 0 else PAL.threat, "left")

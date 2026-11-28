@@ -46,6 +46,10 @@ func _run() -> void:
 			await _shot("anim-%d" % i)
 		quit()
 		return
+	game.state.gear.weapon = game.make_item("weapon", 2); game.state.gear.armor = game.make_item("armor", 3)
+	game.state.drop = game.make_item("weapon", 3)
+	game.state.rank = 3; game.state.spiritLv = {"fire": 2, "frost": 1, "light": 1}; game.state.spirit = "fire"
+	for sk in ["rain", "sanct", "storm"]: game.state.skillLv[sk] = 1
 	for tab in ([] if OS.get_cmdline_user_args().size() > 1 else ["skill", "gear", "adv", "quest", "rebirth"]):
 		game.state.tab = tab
 		await _shot(tab)
