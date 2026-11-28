@@ -12,6 +12,6 @@
 - 창 크기는 마우스로 늘릴 수 있습니다.
 
 저장 위치
-%APPDATA%\Godot\app_userdata\검만 휘둘렀더니, 마왕을 베었다?!\save.json
+%APPDATA%\GeommaBe\save.json
 
 구성: Godot 4.7.2 공식 Windows 실행기(RaiseAbyss.exe) + 게임 데이터(RaiseAbyss.pck)

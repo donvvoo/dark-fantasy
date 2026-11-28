@@ -225,6 +225,7 @@ func _press(id: String) -> void:
 		"wday": Game.enter_wday()
 		"tower": Game.enter_tower()
 		"av": s.advView = v
+		"ex": Game.claim_exped(v) if Game.exped_left(v) == 0.0 else Game.start_exped(v)
 		"trial": Game.start_trial()
 		"spirit":
 			if Game.spirit_lv(v) > 0: s.spirit = v
@@ -287,9 +288,11 @@ func buttons() -> Array:
 				b.append({"id": "store", "x": W - 80, "y": P + 104, "w": 68, "h": 38})
 			for i in 2: b.append({"id": "merge:" + ["weapon", "armor"][i], "x": W - 122, "y": P + 162 + i * 30, "w": 110, "h": 28})
 		"adv":
-			var views := [["dungeon", "던전 · 탑"], ["rank", "승급 · 정령"]]
-			for i in 2: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 174, "y": P + 6, "w": 170, "h": 24})
-			if s.get("advView", "dungeon") == "dungeon":
+			var views := [["dungeon", "던전 · 탑"], ["exped", "원정"], ["rank", "승급 · 정령"]]
+			for i in 3: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 116, "y": P + 6, "w": 112, "h": 24})
+			if s.get("advView", "dungeon") == "exped":
+				for i in Game.EXPEDS.size(): b.append({"id": "ex:" + Game.EXPEDS[i].id, "x": W - 96, "y": P + 39 + i * 47, "w": 86, "h": 38})
+			elif s.get("advView", "dungeon") == "dungeon":
 				for i in 3: b.append({"id": ["dungeon", "wday", "tower"][i], "x": W - 98, "y": P + 42 + i * 62, "w": 88, "h": 46})
 			else:
 				b.append({"id": "trial", "x": W - 98, "y": P + 44, "w": 88, "h": 44})
@@ -933,7 +936,7 @@ func _tab_alert(tab: String) -> bool:
 			for h in Game.HEROES:
 				if s.lv[h.id] > 0 and Game.can_evolve(h.id): return true
 			return false
-		"adv": return s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
+		"adv": return Game.exped_ready() or s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
 		"quest": return Game.quest_alert()
 	return false
 
@@ -1052,7 +1055,35 @@ func _draw_adventure() -> void:
 		card(bt.x, bt.y, bt.w, bt.h, PAL.trim if on else Color("b8a888"), Color("ffe9a6") if on else PAL.leather_hi)
 		px.text(bt.label, bt.x + bt.w / 2, bt.y + bt.h / 2, 11, PAL.ink if on else PAL.muted)
 	if view == "dungeon": _draw_dungeons(P + 36)
+	elif view == "exped": _draw_expeds(P + 36)
 	else: _draw_rank(P + 36)
+
+## Expeditions: four places opened by chapter progress, two at a time, real hours, a bonus hero.
+func _draw_expeds(y: float) -> void:
+	var s := Game.state
+	for i in Game.EXPEDS.size():
+		var e: Dictionary = Game.EXPEDS[i]
+		var cy := y + i * 47
+		var open := Game.exped_open(e)
+		var left := Game.exped_left(e.id)
+		card(8, cy, W - 16, 44, PAL.trim if left == 0.0 else (Color("5a7ac0") if left > 0 else Color("b8a888")), Color("fff3d0") if left == 0.0 else PAL.leather_hi)
+		px.rect(11, cy + 1, 42, 42, PAL_PANEL.black)
+		px.portrait(Game.hero_sprite(e.hero), 12, cy + 2, not open or s.lv[e.hero] == 0)
+		if not open:
+			px.text("???", 58, cy + 14, 11, PAL.dim, "left")
+			px.text("%s에 닿으면 열린다" % Game.stage_label(int(e.zone) * Game.per_chapter() + 1), 58, cy + 30, 11, PAL.dim, "left", false)
+			button(_btn("ex:" + e.id), "잠김", "", false, false)
+			continue
+		var hero: Dictionary = Game.HEROES[["knight", "archer", "cleric", "pyro"].find(e.hero)]
+		px.text("%s · %d시간" % [e.name, int(e.hours)], 58, cy + 10, 11, PAL.ink, "left")
+		px.text("보상 " + Game.reward_text(Game.exped_reward(e)), 58, cy + 22, 11, PAL.gem, "left", false)
+		px.text("%s 별마다 +%d%%" % [hero.name, int(Game.tune("expedStarBonus") * 100)], 58, cy + 34, 11, PAL.muted, "left", false)
+		var b := _btn("ex:" + e.id)
+		if left == 0.0: button(b, "받기", "", true, true)
+		elif left > 0: button(b, Game.fmt_time(int(left)), "", false, false)
+		else:
+			var ok: bool = Game.exped_busy() < int(Game.tune("expedSlots"))
+			button(b, "출발" if ok else "슬롯 가득", "", ok, false)
 
 ## The crypt (keys), today's weekday dungeon (tickets) and the tower of trials (a floor record).
 func _draw_dungeons(y: float) -> void:

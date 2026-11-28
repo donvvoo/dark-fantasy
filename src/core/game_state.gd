@@ -83,6 +83,15 @@ const GEAR_NAMES := {
 	"armor": ["누더기 사슬갑옷", "순례자의 흉갑", "흑철 판금", "잿불 성갑"],
 }
 const MILESTONES := [25, 50, 100, 200, 400]
+## Expeditions: send the party's shadow to a place for real hours; rewards wait when you return.
+## `zone` unlocks it (best stage reaches that chapter), `hero` doubles as the bonus hero (+ per star).
+const EXPEDS := [
+	{"id": "patrol", "name": "초원 순찰", "zone": 0, "hours": 1, "hero": "knight", "res": ["gold"]},
+	{"id": "herbs", "name": "숲의 약초 채집", "zone": 1, "hours": 2, "hero": "archer", "res": ["scrolls", "stones"]},
+	{"id": "ruins", "name": "폐허 탐사", "zone": 2, "hours": 4, "hero": "cleric", "res": ["souls", "stones"]},
+	{"id": "vein", "name": "화산 광맥", "zone": 3, "hours": 8, "hero": "pyro", "res": ["stones", "souls"]},
+]
+
 ## Evolution costumes: index 0 is the starting outfit, 1 from costumeStars1 stars, 2 from costumeStars2.
 ## Sprites are <id>_t1 / <id>_t2 (tools/charmaker/costume.py recolours the outfit only).
 const COSTUMES := {
@@ -128,7 +137,7 @@ const ACH := [
 ]
 const RES_NAMES := {"stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
@@ -170,6 +179,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
 		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
+		"exped": {},
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -291,6 +301,56 @@ func kill_gold(s: int, boss: bool) -> float:
 func embers_for(max_stage: int) -> int:
 	if max_stage < tune("prestigeMinStage"): return 0
 	return int(floor(pow(max_stage / tune("emberDiv"), tune("emberPow"))))
+
+# ---- Expeditions (real time, so they run while the game is closed) ----------------------
+
+func now() -> float: return Time.get_unix_time_from_system()
+func exped_by_id(id: String) -> Dictionary:
+	for e in EXPEDS:
+		if e.id == id: return e
+	return {}
+func exped_open(e: Dictionary) -> bool: return state.bestStage > int(e.zone) * per_chapter()
+func exped_busy() -> int: return state.exped.size()
+## Seconds left on a running expedition (0 = ready to collect, -1 = not running).
+func exped_left(id: String) -> float:
+	if not state.exped.has(id): return -1.0
+	return maxf(0.0, float(state.exped[id]) - now())
+## What an expedition brings home: scales with the best stage, the hours away and the bonus hero's stars.
+## Example: 초원 순찰 at best stage 23, knight with 2 stars -> {"gold": ...}
+func exped_reward(e: Dictionary) -> Dictionary:
+	var b: int = state.bestStage
+	var h := float(e.hours)
+	var bonus := 1.0 + tune("expedStarBonus") * int(state.stars.get(e.hero, 0))
+	var r := {}
+	for res in e.res:
+		match res:
+			"gold": r.gold = kill_gold(b, false) * tune("expedGold") * h * bonus
+			"stones": r.stones = tune("expedStones") * h * (1 + b / 10) * bonus
+			"scrolls": r.scrolls = tune("expedScrolls") * h * bonus
+			"souls": r.souls = (tune("expedSouls") * h + b / 20) * bonus
+	return r
+
+func start_exped(id: String) -> void:
+	var e := exped_by_id(id)
+	if e.is_empty() or not exped_open(e) or state.exped.has(id) or exped_busy() >= int(tune("expedSlots")):
+		sfx("deny")
+		return
+	state.exped[id] = now() + float(e.hours) * 3600.0 * tune("expedTimeScale")
+	toast("%s 출발! %d시간 뒤 돌아온다" % [e.name, int(e.hours)], C_TRIM_HI)
+	sfx("click")
+
+func claim_exped(id: String) -> void:
+	if exped_left(id) != 0.0:
+		sfx("deny")
+		return
+	var e := exped_by_id(id)
+	state.exped.erase(id)
+	popup("원정 귀환: " + e.name, [grant(exped_reward(e))], C_GOLD)
+
+func exped_ready() -> bool:
+	for id in state.exped:
+		if exped_left(id) == 0.0: return true
+	return false
 
 func costume_tier(id: String) -> int:
 	var st := int(state.stars.get(id, 0))
@@ -892,7 +952,7 @@ func grant(r: Dictionary) -> String:
 func reward_text(r: Dictionary) -> String:
 	var parts := []
 	for key in r:
-		parts.append("%s %d" % [RES_NAMES[key], int(r[key]) if key == "keys" else int(ceil(r[key] * tune("rewardScale")))])
+		parts.append("%s %s" % [RES_NAMES[key], fmt(int(r[key]) if key == "keys" else ceil(r[key] * tune("rewardScale")))])
 	return " · ".join(parts)
 
 func daily_done(q: Dictionary) -> bool: return int(state.daily.prog.get(q.id, 0)) >= tune(q.need)
@@ -1011,6 +1071,7 @@ func _fix_numbers() -> void:
 		state.drop.r = int(state.drop.r); state.drop.pct = int(state.drop.pct); state.drop.plus = int(state.drop.plus)
 	state.attend.idx = int(state.attend.idx)
 	state.relics = state.relics.map(func(v): return int(v))
+	for k in state.exped: state.exped[k] = float(state.exped[k])
 	for k in state.ult: state.ult[k] = float(state.ult[k])
 	state.impacts = []; state.shake = 0.0; state.hitstop = 0.0; state.combo = 0; state.comboT = 0.0
 	state.cutin = null

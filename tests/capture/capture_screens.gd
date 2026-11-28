@@ -62,6 +62,11 @@ func _run() -> void:
 		await _shot(tab)
 	game.state.tab = "adv"; game.state.advView = "rank"
 	await _shot("adv-rank")
+	game.state.bestStage = 35
+	game.state.exped = {"patrol": game.now() - 5.0, "herbs": game.now() + 5400.0}
+	game.state.advView = "exped"
+	await _shot("exped")
+	game.state.bestStage = 1; game.state.exped = {}
 	game.state.advView = "dungeon"
 	game.enter_tower()
 	await _wait(60)
