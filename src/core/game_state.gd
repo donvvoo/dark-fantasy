@@ -36,17 +36,22 @@ const HEROES := [
 	{"id": "cleric", "name": "엘린", "role": "사제 · 아군 강화", "cost": "clericCost", "dps": "clericDps", "every": "clericInterval"},
 	{"id": "pyro", "name": "노아", "role": "마법사 · 폭발", "cost": "pyroCost", "dps": "pyroDps", "every": "pyroInterval"},
 ]
-const ENEMIES := [
-	{"id": "skeleton", "name": "해골 전사", "fly": false}, {"id": "ghoul", "name": "굶주린 구울", "fly": false},
-	{"id": "bat", "name": "흡혈 박쥐", "fly": true}, {"id": "cultist", "name": "뿔가면 광신도", "fly": false},
+## Monsters by zone (meadow, forest, village, wasteland, castle, abyss): three each, picked at random.
+const ZONE_ENEMIES := [
+	[{"id": "m_slime", "name": "초원 슬라임", "fly": false}, {"id": "m_shroom", "name": "심술 버섯", "fly": false}, {"id": "m_hound", "name": "떠돌이 들개", "fly": false}],
+	[{"id": "m_wolf", "name": "숲 늑대", "fly": false}, {"id": "m_treant", "name": "꼬마 나무정령", "fly": false}, {"id": "m_wasp", "name": "독침 벌", "fly": true}],
+	[{"id": "m_ghost", "name": "떠도는 유령", "fly": true}, {"id": "m_skeleton", "name": "해골 병사", "fly": false}, {"id": "m_bat", "name": "흡혈 박쥐", "fly": true}],
+	[{"id": "m_lizard", "name": "불꽃 도마뱀", "fly": false}, {"id": "m_golem", "name": "용암 골렘", "fly": false}, {"id": "m_imp", "name": "화염 임프", "fly": true}],
+	[{"id": "m_dknight", "name": "악마 기사", "fly": false}, {"id": "m_gargoyle", "name": "가고일", "fly": true}, {"id": "m_cultist", "name": "뿔가면 광신도", "fly": false}],
+	[{"id": "m_tentacle", "name": "심연 촉수", "fly": false}, {"id": "m_crystal", "name": "수정 마물", "fly": false}, {"id": "m_eye", "name": "그림자 눈알", "fly": true}],
 ]
 ## One boss per chapter, met at stage x-10; the last is the demon king at 5-10. In the abyss they return in turn.
 const BOSSES := [
-	{"id": "boss_rider", "name": "뼈의 기수", "fly": false}, {"id": "boss_priest", "name": "역병 사제", "fly": false},
-	{"id": "boss_warden", "name": "폐허의 간수", "fly": false}, {"id": "boss_wyrm", "name": "불꽃 비룡", "fly": false},
-	{"id": "boss_lord", "name": "마왕", "fly": false},
+	{"id": "boss_ch1", "name": "킹 슬라임", "fly": false}, {"id": "boss_ch2", "name": "고목 수호자", "fly": false},
+	{"id": "boss_ch3", "name": "망령 기사", "fly": false}, {"id": "boss_ch4", "name": "화염 비룡", "fly": false},
+	{"id": "boss_ch5", "name": "마왕", "fly": false},
 ]
-const CRYPT := [{"id": "boss_warden", "name": "지하묘지 간수", "fly": false}, {"id": "boss_wyrm", "name": "뼈의 비룡", "fly": false}]
+const CRYPT := [{"id": "boss_ch3", "name": "지하묘지 망령 기사", "fly": false}, {"id": "boss_ch4", "name": "지하 화염 비룡", "fly": false}]
 const EXAMINER := {"id": "boss_examiner", "name": "기사단 시험관", "fly": false}
 ## Weekday dungeons, indexed by weekday (0 = Sunday): what the day's treasure keeper drops.
 const WDAY := [
@@ -54,7 +59,7 @@ const WDAY := [
 	{"name": "영혼의 제단", "res": "souls"}, {"name": "황금 동굴", "res": "gold"}, {"name": "강화석 광산", "res": "stones"},
 	{"name": "영혼의 제단", "res": "souls"},
 ]
-const WDAY_BOSS := {"id": "boss_warden", "name": "보물 지기", "fly": false}
+const WDAY_BOSS := {"id": "boss_mimic", "name": "보물 미믹", "fly": false}
 const SKILLS := [
 	{"id": "slash", "name": "잿불 베기", "icon": "icon_slash", "cd": "slashCd", "unlock": "slashUnlock"},
 	{"id": "rain", "name": "화살비", "icon": "icon_rain", "cd": "rainCd", "unlock": "rainUnlock"},
@@ -355,7 +360,8 @@ func spawn_enemy(instant: bool) -> void:
 	else:
 		var s: int = state.stage
 		boss = is_boss_stage(s) and not state.farming
-		kind = boss_for(s) if boss else ENEMIES[rng.randi_range(0, ENEMIES.size() - 1)]
+		var pool: Array = ZONE_ENEMIES[zone_index(s)]
+		kind = boss_for(s) if boss else pool[rng.randi_range(0, pool.size() - 1)]
 		hp = enemy_hp(s, boss)
 		if boss:
 			state.bossT = tune("bossTime") + frost_bonus()
@@ -551,7 +557,7 @@ func enter_wday() -> void:
 		return
 	state.wdayTickets -= 1
 	var d: Dictionary = WDAY[weekday()]
-	_enter_mode("wday", tune("wdayTime"), "요일 던전 · " + d.name, ["보물 지기를 쓰러뜨려라", reward_text(wday_reward())], C_GOLD)
+	_enter_mode("wday", tune("wdayTime"), "요일 던전 · " + d.name, ["보물 미믹을 쓰러뜨려라", reward_text(wday_reward())], C_GOLD)
 
 func win_wday() -> void:
 	var got := grant(wday_reward())

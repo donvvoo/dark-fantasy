@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brw2alhboh0j4"
-path="res://.godot/imported/boss_examiner_attack_6.png-c60420264c9c4128b2311181d428ebc8.ctex"
+uid="uid://dcilxxw6e2wp"
+path="res://.godot/imported/m_gargoyle.png-35efc66dc52f6e87989212f2ec93c325.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/anim/boss_examiner_attack_6.png"
-dest_files=["res://.godot/imported/boss_examiner_attack_6.png-c60420264c9c4128b2311181d428ebc8.ctex"]
+source_file="res://assets/sprites/m_gargoyle.png"
+dest_files=["res://.godot/imported/m_gargoyle.png-35efc66dc52f6e87989212f2ec93c325.ctex"]
 
 [params]
 

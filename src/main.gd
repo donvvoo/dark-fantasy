@@ -680,7 +680,7 @@ func _draw_field() -> void:
 		if s.buffs.burn > 0 and e.dead == 0 and int(t * 10) % 2 == 0: flame(ex + (fmod(t * 37.0, 1.0) - 0.5) * 30, gy - 30 - fmod(t * 53.0, 1.0) * 30)
 		if e.dead == 0 and e.x < 0.05:
 			var bw := 120.0 if e.boss else 70.0
-			var by := gy - (150.0 if e.boss else 82.0) + fly
+			var by := gy - (112.0 if e.boss else 76.0) + fly
 			bar(ex - bw / 2, by, bw, 6, e.hp / e.max, PAL.threat, Color("3a1414"))
 			px.text_outlined(e.kind.name, ex, by - 10, 11, PAL.threat if e.boss else PAL.muted)
 	for sh in s.shots:
@@ -1091,7 +1091,7 @@ func _draw_dungeons(y: float) -> void:
 	var rows := [
 		["door", "지하묘지 B%d" % s.floor, "보스 2 · %d초" % int(Game.tune("dungeonTime") + Game.frost_bonus()),
 			"보상 강화석 %d · 두루마리 %d" % [int(Game.tune("dungeonStones")) * s.floor * 2, (int(Game.tune("dungeonScrolls")) + s.floor / 2) * 2], Color("8a5ac8"), Color("f1e6fb"), PAL.soul],
-		["coin", "요일 던전 · " + Game.WDAY[Game.weekday()].name, "보물 지기 1 · %d초 · 오늘 남은 입장 %d" % [int(Game.tune("wdayTime")), s.wdayTickets],
+		["coin", "요일 던전 · " + Game.WDAY[Game.weekday()].name, "보물 미믹 1 · %d초 · 오늘 남은 입장 %d" % [int(Game.tune("wdayTime")), s.wdayTickets],
 			"보상 " + Game.reward_text(Game.wday_reward()), Color("c89a3a"), Color("fff3d0"), PAL.gold],
 		["crown", "시련의 탑 %d층" % s.tower, "수호자 1 · %d초 · 층마다 강해진다" % int(Game.tune("towerTime")),
 			"첫 돌파 " + Game.reward_text(Game.tower_reward(s.tower)), Color("5a7ac0"), Color("e6eefb"), PAL.gem],

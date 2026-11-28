@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3106r20t5ply"
-path="res://.godot/imported/boss_examiner_attack_2.png-054c72b52d3a6c69a1dfcba1dd678e76.ctex"
+uid="uid://dqhxggw8wkldq"
+path="res://.godot/imported/m_tentacle.png-a33b5fb3f98ecc7934d431bfc92e81cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/anim/boss_examiner_attack_2.png"
-dest_files=["res://.godot/imported/boss_examiner_attack_2.png-054c72b52d3a6c69a1dfcba1dd678e76.ctex"]
+source_file="res://assets/sprites/m_tentacle.png"
+dest_files=["res://.godot/imported/m_tentacle.png-a33b5fb3f98ecc7934d431bfc92e81cc.ctex"]
 
 [params]
 

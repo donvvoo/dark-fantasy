@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ec21j0ogghgo"
-path="res://.godot/imported/boss_examiner_attack_0.png-f9e5440c19de283bd14a2ff31986ac4e.ctex"
+uid="uid://blm88neusvofi"
+path="res://.godot/imported/m_wolf.png-152aee8bd18c9b7e95fe497e2b8aeb5c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/anim/boss_examiner_attack_0.png"
-dest_files=["res://.godot/imported/boss_examiner_attack_0.png-f9e5440c19de283bd14a2ff31986ac4e.ctex"]
+source_file="res://assets/sprites/m_wolf.png"
+dest_files=["res://.godot/imported/m_wolf.png-152aee8bd18c9b7e95fe497e2b8aeb5c.ctex"]
 
 [params]
 

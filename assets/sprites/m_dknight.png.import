@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://476fg7yydiur"
-path="res://.godot/imported/boss_examiner_attack_1.png-8854e3c4457001effbf09aa76024378e.ctex"
+uid="uid://baxnaalrqkis1"
+path="res://.godot/imported/m_dknight.png-20ca29d9003a8ac4e8e34c6df1dec85a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/anim/boss_examiner_attack_1.png"
-dest_files=["res://.godot/imported/boss_examiner_attack_1.png-8854e3c4457001effbf09aa76024378e.ctex"]
+source_file="res://assets/sprites/m_dknight.png"
+dest_files=["res://.godot/imported/m_dknight.png-20ca29d9003a8ac4e8e34c6df1dec85a.ctex"]
 
 [params]
 
