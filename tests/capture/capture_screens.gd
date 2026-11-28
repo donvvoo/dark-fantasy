@@ -17,6 +17,7 @@ func _wait(frames: int) -> void:
 	for i in frames: await process_frame
 
 func _shot(name: String) -> void:
+	if not name.begins_with("fade"): main.fade = {}
 	await _wait(3)
 	var img := root.get_viewport().get_texture().get_image()
 	img.save_png(out_dir.path_join("godot-%s.png" % name))
@@ -28,6 +29,25 @@ func _run() -> void:
 	await _shot("title")
 	game.reset()
 	main.scene = "play"
+	await _wait(10)
+	for k in 3: main._comic_tap(Vector2(180, 300))
+	await _wait(20)
+	await _shot("comic-intro")
+	main._comic_tap(Vector2(180, 300))
+	game.state.storyQ = ["join_cleric"]
+	await _wait(6)
+	for k in 3: main._comic_tap(Vector2(180, 300))
+	await _wait(20)
+	await _shot("comic-cleric")
+	main._comic_tap(Vector2(180, 300))
+	game.state.storyQ = ["down5"]
+	await _wait(6)
+	for k in 3: main._comic_tap(Vector2(180, 300))
+	await _wait(20)
+	await _shot("comic-ending")
+	main._comic_tap(Vector2(180, 300))
+	game.state.storyQ = []
+	await _wait(4)
 	for i in 8:
 		game.tap_attack(main.enemy_x())
 		await _wait(12)
@@ -84,6 +104,9 @@ func _run() -> void:
 		game.state.enemy = null; game.spawn_enemy(true)
 		await _wait(30)
 		await _shot(z[1])
+	main.fade = {"t": 0.4}
+	await _shot("fade-mid")
+	main.fade = {}
 	game.state.stage = 23; game.state.bestStage = 23; game.state.relics = [0, 1]
 	main.scene = "map"
 	await _shot("map")

@@ -70,6 +70,14 @@ var muted := false
 var toast := {}
 ## Rings and slashes where the player tapped the field (presentation only).
 var tap_fx := []
+## The comic on screen: {id, panels, shown (panels revealed), t (seconds since the last reveal)}.
+var comic := {}
+## Fade to black and back when the road enters a new zone (seconds: in, hold, out).
+const FADE_IN := 0.55
+const FADE_HOLD := 0.25
+const FADE_OUT := 0.6
+var fade := {}
+var last_zone := -1
 var pop := {}
 var players: Array[AudioStreamPlayer] = []
 var sounds := {}
@@ -118,6 +126,16 @@ func _update(dt: float) -> void:
 		if pop.t <= 0: pop = {}
 	for f in tap_fx: f.t += dt
 	tap_fx = tap_fx.filter(func(f): return f.t < 0.25)
+	if comic.has("t"): comic.t += dt
+	if fade.has("t"):
+		fade.t += dt
+		if fade.t > FADE_IN + FADE_HOLD + FADE_OUT: fade = {}
+	if scene == "play" and Game.state.mode == "stage":
+		var z := Game.zone_index(Game.state.stage)
+		if last_zone >= 0 and z != last_zone: fade = {"t": 0.0}   # a new zone: fade to black and back
+		last_zone = z
+	if scene == "play" and fade.is_empty() and not Game.state.storyQ.is_empty() and Game.state.away == null:
+		_open_comic(Game.state.storyQ.pop_front())
 	if scene == "play":
 		var s := Game.state
 		s.shake = maxf(0.0, s.shake - dt * 28.0)
@@ -141,6 +159,7 @@ func _tap(p: Vector2) -> void:
 			_play("click")
 		"pause": scene = "play"
 		"map": scene = "play"
+		"comic": _comic_tap(p)
 		"results": scene = "play"
 		"play":
 			var s := Game.state
@@ -391,7 +410,146 @@ func _draw() -> void:
 			_draw_play()
 			_shade(0.6)
 			_draw_map()
+		"comic":
+			_draw_play()
+			_shade(0.78)
+			_draw_comic()
 		"results": _draw_results()
+	if fade.has("t"):
+		var ft: float = fade.t
+		var a := ft / FADE_IN if ft < FADE_IN else (1.0 if ft < FADE_IN + FADE_HOLD else 1.0 - (ft - FADE_IN - FADE_HOLD) / FADE_OUT)
+		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, clampf(a, 0.0, 1.0)))
+
+# ---- Story comics ------------------------------------------------------------------------
+
+const COMIC_PAGE := Rect2(14, 58, W - 28, 486)
+const COMIC_SKIP := Rect2(W - 96, 18, 86, 28)
+const COMIC_NAMES := {"knight": "카인", "archer": "리라", "cleric": "엘린", "pyro": "노아"}
+
+func _open_comic(id: String) -> void:
+	var sc: Dictionary = Game.story_data.get(id, {})
+	if sc.is_empty(): return
+	comic = {"id": id, "panels": sc.panels, "shown": 1, "t": 0.0}
+	scene = "comic"
+	_play("click")
+
+## Tap: reveal the next panel; after the last, close (or open the next queued scene). The skip
+## button closes the page at once.
+func _comic_tap(p: Vector2) -> void:
+	if COMIC_SKIP.has_point(p) or comic.shown >= comic.panels.size():
+		comic = {}
+		scene = "play"
+		if not Game.state.storyQ.is_empty(): _open_comic(Game.state.storyQ.pop_front())
+		return
+	comic.shown += 1
+	comic.t = 0.0
+	_play("click")
+
+## Panel rectangles on the page for 1-4 panels: stacked, big-top-plus-two, or a 2x2 grid.
+func _comic_rects(n: int) -> Array:
+	var r := COMIC_PAGE
+	var g := 8.0
+	match n:
+		1: return [r]
+		2: return [Rect2(r.position, Vector2(r.size.x, (r.size.y - g) / 2)), Rect2(r.position + Vector2(0, (r.size.y + g) / 2), Vector2(r.size.x, (r.size.y - g) / 2))]
+		3:
+			var th := roundf(r.size.y * 0.46)
+			var bw := (r.size.x - g) / 2
+			return [Rect2(r.position, Vector2(r.size.x, th)), Rect2(r.position + Vector2(0, th + g), Vector2(bw, r.size.y - th - g)),
+				Rect2(r.position + Vector2(bw + g, th + g), Vector2(bw, r.size.y - th - g))]
+	var w := (r.size.x - g) / 2
+	var h := (r.size.y - g) / 2
+	return [Rect2(r.position, Vector2(w, h)), Rect2(r.position + Vector2(w + g, 0), Vector2(w, h)),
+		Rect2(r.position + Vector2(0, h + g), Vector2(w, h)), Rect2(r.position + Vector2(w + g, h + g), Vector2(w, h))]
+
+func _draw_comic() -> void:
+	if comic.is_empty(): return
+	var panels: Array = comic.panels
+	var rects := _comic_rects(panels.size())
+	for i in mini(comic.shown, panels.size()):
+		_comic_panel(rects[i], panels[i], comic.t if i == comic.shown - 1 else 9.0)
+	px.nine("ui_btn_off", COMIC_SKIP.position.x, COMIC_SKIP.position.y, COMIC_SKIP.size.x, COMIC_SKIP.size.y)
+	px.text("건너뛰기", COMIC_SKIP.get_center().x, COMIC_SKIP.get_center().y, 11, PAL_DARK.ink)
+	var last: bool = comic.shown >= panels.size()
+	var blink := 0.55 + 0.45 * sin(Time.get_ticks_msec() / 250.0)
+	px.text_outlined("탭해서 " + ("닫기" if last else "계속"), W / 2, COMIC_PAGE.end.y + 22, 11, Color(PAL_DARK.ink, blink))
+
+## One panel: its zone backdrop, the cast (full body or a 2x close-up face), narration in a
+## box, speech bubbles with tails, and a big sound word. `age` drives the pop-in.
+func _comic_panel(r: Rect2, p: Dictionary, age: float) -> void:
+	var slide := roundf(maxf(0.0, 1.0 - age / 0.18) * 14.0)
+	r.position.x += slide
+	px.rect(r.position.x - 3, r.position.y - 3, r.size.x + 6, r.size.y + 6, PAL_PANEL.black)
+	px.rect(r.position.x, r.position.y, r.size.x, r.size.y, Color("fdf6e4"))
+	var bgname: String = p.get("bg", "meadow")
+	var tex := px.texture("title_bg" if bgname == "title" else "bg_" + bgname)
+	if tex != null:
+		var th := float(tex.get_height())
+		var vis := minf(r.size.y, th)
+		var sx := maxf(0.0, (360.0 - r.size.x) / 2.0)
+		draw_texture_rect_region(tex, Rect2(r.position.x, r.end.y - vis, r.size.x, vis), Rect2(sx, th - vis, r.size.x, vis))
+		if r.size.y > th:
+			px.rect(r.position.x, r.position.y, r.size.x, r.size.y - th, tex.get_image().get_pixel(int(sx) + 4, 2))
+	# the cast
+	for c in p.get("cast", []):
+		var id: String = c.id
+		var hero := COMIC_NAMES.has(id)
+		var name := Game.hero_sprite(id) if hero else id
+		var cx := r.position.x + float(c.get("x", 0.5)) * r.size.x
+		if c.get("pose", "stand") == "face" and hero and px.texture(name + "_face") != null:
+			var s := 80.0 if r.size.y >= 120 else 40.0
+			draw_texture_rect(px.texture(name + "_face"), Rect2(roundf(cx - s / 2), r.end.y - s - 4, s, s), false)
+		else:
+			px.sprite(name, cx, r.end.y - 6)
+	var top := r.position.y + 6
+	if p.has("nar"):
+		var lines := _wrap(p.nar, r.size.x - 24)
+		var nh := lines.size() * 14 + 8
+		px.rect(r.position.x + 6, top, r.size.x - 12, nh, PAL_PANEL.black)
+		px.rect(r.position.x + 7, top + 1, r.size.x - 14, nh - 2, Color("fff3c4"))
+		for k in lines.size(): px.text(lines[k], r.position.x + 14, top + 10 + k * 14, 11, PAL_PANEL.ink, "left", false)
+		top += nh + 6
+	if age < 0.08: return   # bubbles pop in just after the panel
+	for say in p.get("say", []):
+		var who: String = say.get("who", "")
+		var sxp := r.get_center().x
+		for c in p.get("cast", []):
+			if c.id == who: sxp = r.position.x + float(c.get("x", 0.5)) * r.size.x
+		var lines := _wrap(say.text, minf(r.size.x - 28, 200))
+		var bw := 0.0
+		for l in lines: bw = maxf(bw, px.text_width(l, 11, false))
+		bw += 16
+		var bh := lines.size() * 14 + 10
+		var bx := clampf(sxp - bw / 2, r.position.x + 6, r.end.x - bw - 6)
+		px.rect(bx - 1, top - 1, bw + 2, bh + 2, PAL_PANEL.black)
+		px.rect(bx, top, bw, bh, Color.WHITE)
+		var tx := clampf(sxp, bx + 8, bx + bw - 8)
+		for k in 4: px.rect(tx - 3 + k, top + bh + k, 6 - k * 2, 1, PAL_PANEL.black if k == 3 else Color.WHITE)
+		px.rect(tx - 4, top + bh, 1, 3, PAL_PANEL.black); px.rect(tx + 3, top + bh, 1, 3, PAL_PANEL.black)
+		for k in lines.size(): px.text(lines[k], bx + 8, top + 12 + k * 14, 11, PAL_PANEL.ink, "left", false)
+		top += bh + 10
+	if p.has("sfx"):
+		var jit := roundf(sin(age * 60.0) * 2.0) if age < 0.3 else 0.0
+		px.text_outlined(p.sfx, r.end.x - 12 + jit, r.end.y - 22, 20, Color("ff6a3a"), "right")
+
+## Breaks text into lines no wider than max_w, at spaces when it can, else between letters.
+func _wrap(text: String, max_w: float) -> Array:
+	var out := []
+	var line := ""
+	for word in text.split(" "):
+		var cand := word if line == "" else line + " " + word
+		if px.text_width(cand, 11, false) <= max_w:
+			line = cand
+			continue
+		if line != "": out.append(line)
+		line = ""
+		for ch in word:
+			if px.text_width(line + ch, 11, false) > max_w and line != "":
+				out.append(line)
+				line = ""
+			line += ch
+	if line != "": out.append(line)
+	return out
 
 ## Where each zone's map card looks into its backdrop (top-left of a 96x58 window).
 const MAP_CROP := [Vector2(196, 150), Vector2(150, 150), Vector2(30, 120), Vector2(120, 112), Vector2(30, 30), Vector2(130, 168)]

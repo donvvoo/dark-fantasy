@@ -12,6 +12,7 @@ signal sound(name: String)
 signal results_reached
 
 const BALANCE_PATH := "res://assets/data/balance.json"
+const STORY_PATH := "res://assets/data/story_comics.json"
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 3
 
@@ -137,10 +138,12 @@ const ACH := [
 ]
 const RES_NAMES := {"stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
+## Comic scenes by id (assets/data/story_comics.json); main.gd shows them when queued.
+var story_data: Dictionary = {}
 var state: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 var results_pending := 0.0
@@ -154,6 +157,8 @@ func load_balance() -> void:
 	var f := FileAccess.open(BALANCE_PATH, FileAccess.READ)
 	assert(f != null, "balance.json missing")
 	balance = JSON.parse_string(f.get_as_text())
+	var sf := FileAccess.open(STORY_PATH, FileAccess.READ)
+	if sf != null: story_data = JSON.parse_string(sf.get_as_text())
 
 ## A tuning value by its key in balance.json.
 func tune(key: String) -> float:
@@ -179,7 +184,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
 		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
-		"exped": {},
+		"exped": {}, "story": [], "storyQ": [],
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -193,6 +198,14 @@ func reset() -> void:
 	state = fresh_run()
 	check_day()
 	spawn_enemy(true)
+	story("intro")
+
+## Queues a comic scene the first time its moment comes (intro, a hero joining, a chapter boss
+## appearing or falling). Seen scenes never repeat, even after rebirth.
+func story(id: String) -> void:
+	if not story_data.has(id) or state.story.has(id): return
+	state.story.append(id)
+	state.storyQ.append(id)
 
 func toast(msg: String, color: Color = C_INK) -> void:
 	toasted.emit(msg, color)
@@ -440,6 +453,7 @@ func spawn_enemy(instant: bool) -> void:
 		kind = boss_for(s) if boss else pool[rng.randi_range(0, pool.size() - 1)]
 		hp = enemy_hp(s, boss)
 		if boss:
+			if not is_abyss(s): story("boss%d" % chapter_of(s))
 			state.bossT = tune("bossTime") + frost_bonus()
 			toast("보스 출현: %s" % kind.name, C_THREAT)
 			sfx("boss")
@@ -509,6 +523,7 @@ func _win_relic(stage: int) -> void:
 	var i := chapter_of(stage) - 1
 	if has_relic(i): return
 	state.relics.append(i)
+	story("down%d" % (i + 1))
 	var next := "심연이 열렸다 · 심연 1층으로" if is_abyss(state.stage) else "챕터 %d · %s 시작" % [chapter_of(state.stage), ZONE_NAMES[zone_index(state.stage)]]
 	popup(("마왕 토벌! " if i == RELICS.size() - 1 else "") + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지)", next], C_TRIM_HI)
 	sfx("rankup")
@@ -767,6 +782,7 @@ func buy_hero(i: int) -> void:
 		return
 	state.gold -= c
 	var before: int = state.lv[h.id]
+	if before == 0 and h.id != "knight": story("join_" + h.id)
 	state.lv[h.id] += 1
 	count("ups")
 	if before == 0:
