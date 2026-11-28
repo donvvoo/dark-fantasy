@@ -156,6 +156,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"beatGoal": false, "playTime": 0.0, "saveT": 0.0, "dayT": 0.0, "away": null, "questView": "daily",
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
+		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -360,7 +361,7 @@ func spawn_enemy(instant: bool) -> void:
 			state.bossT = tune("bossTime") + frost_bonus()
 			toast("보스 출현: %s" % kind.name, C_THREAT)
 			sfx("boss")
-	state.enemy = {"kind": kind, "boss": boss, "hp": hp, "max": hp, "x": 0.0 if instant else 1.0, "flash": 0.0, "dead": 0.0, "lunge": 0.0}
+	state.enemy = {"kind": kind, "boss": boss, "hp": hp, "max": hp, "x": 0.0 if instant else 1.0, "flash": 0.0, "dead": 0.0, "lunge": 0.0, "kb": 0.0}
 
 func targetable() -> bool:
 	var e = state.enemy
@@ -373,12 +374,22 @@ func damage(n: float, crit: bool, color: Color, at_x: float) -> void:
 	if e.boss: n *= relic_mult(3)
 	e.hp -= n
 	e.flash = 0.08
+	e.kb = maxf(float(e.get("kb", 0.0)), tune("knockbackCrit") if crit else tune("knockback"))
+	state.impacts.append({"x": at_x + rng.randf_range(-6, 6), "y": -(70.0 if e.boss else 34.0) + rng.randf_range(-8, 8), "t": 0.0, "c": color, "big": crit})
+	if crit: feel(tune("shakeCrit"), tune("hitstopCrit"))
 	state.floats.append({"txt": fmt(n), "x": at_x + rng.randf_range(-15, 15), "y": -(110.0 if e.boss else 62.0), "t": 0.0, "color": color, "big": crit})
 	if e.hp <= 0: kill_enemy(at_x)
+
+## Screen shake (pixels) and hit stop (seconds); the strongest request wins.
+func feel(shake: float, stop: float) -> void:
+	state.shake = maxf(state.shake, shake)
+	state.hitstop = maxf(state.hitstop, stop)
 
 func kill_enemy(at_x: float) -> void:
 	var e: Dictionary = state.enemy
 	e.dead = 0.001
+	if e.boss: feel(tune("shakeBoss"), tune("hitstopBoss"))
+	else: feel(tune("shakeKill"), tune("hitstopKill"))
 	for i in 8:
 		state.sparks.append({"x": at_x, "y": -30.0, "vx": rng.randf_range(-27, 63), "vy": -60.0 - rng.randf() * 90.0, "t": 0.0, "gold": true})
 	count("kills")
@@ -740,6 +751,7 @@ func cast_skill(id: String, enemy_x: float) -> bool:
 		"slash":
 			damage(dps * tune("slashPower") * k + tap_damage() * 5.0, true, C_TORCH_HI, enemy_x)
 			state.fx.append({"kind": "bigslash", "t": 0.0})
+			feel(tune("shakeKill"), tune("hitstopCrit"))
 		"rain":
 			state.rain = {"n": 6, "t": 0.0}
 		"sanct":
@@ -790,6 +802,7 @@ func fire_ult(id: String, enemy_x: float) -> bool:
 			state.buffs.burn = 5.0
 			state.fx.append({"kind": "storm", "t": 0.0})
 	state.cutin = {"id": id, "t": 0.0}
+	feel(tune("shakeUlt"), tune("hitstopUlt"))
 	state.anim[id] = tune("attackAnimTime")
 	count("casts")
 	sfx("rankup")
@@ -974,6 +987,7 @@ func _fix_numbers() -> void:
 	state.attend.idx = int(state.attend.idx)
 	state.relics = state.relics.map(func(v): return int(v))
 	for k in state.ult: state.ult[k] = float(state.ult[k])
+	state.impacts = []; state.shake = 0.0; state.hitstop = 0.0; state.combo = 0; state.comboT = 0.0
 	state.cutin = null
 	for k in state.daily.prog: state.daily.prog[k] = int(state.daily.prog[k])
 
@@ -1055,6 +1069,7 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 		else:
 			state.scroll += dt * tune("walkScroll") # the party keeps walking while it fights
 		if e.flash > 0: e.flash -= dt
+		e.kb = move_toward(float(e.get("kb", 0.0)), 0.0, dt * 70.0)
 		if e.boss: e.lunge = fmod(e.lunge + dt, 2.2)
 		if e.boss and state.mode == "stage":
 			state.bossT -= dt
@@ -1116,6 +1131,11 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 		p.y += p.vy * dt
 		p.vy += 300.0 * dt
 	state.sparks = state.sparks.filter(func(p): return p.t < (0.45 if p.get("pillar", false) else 0.2 if p.get("slash", false) else 0.7))
+	for im in state.impacts: im.t += dt
+	state.impacts = state.impacts.filter(func(im): return im.t < 0.28)
+	if state.comboT > 0:
+		state.comboT -= dt
+		if state.comboT <= 0: state.combo = 0
 	for f in state.fx: f.t += dt
 	state.fx = state.fx.filter(func(f): return f.t < 0.8)
 	for f in state.floats: f.t += dt
@@ -1136,6 +1156,10 @@ func tap_attack(enemy_x: float, auto: bool = false) -> void:
 	if not auto: count("taps")
 	var dmg := tap_damage()
 	state.ult.knight = minf(1.0, state.ult.knight + tune("ultPerTap"))
+	if not auto:
+		state.combo += 1
+		state.comboT = tune("comboWindow")
+		feel(tune("shakeTap"), tune("hitstopTap"))
 	var crit := rng.randf() < 0.08
 	damage(dmg * 3.0 if crit else dmg, crit, C_TORCH_HI if crit else C_INK, enemy_x)
 	state.anim.knight = tune("attackAnimTime")

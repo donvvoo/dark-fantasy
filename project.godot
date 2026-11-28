@@ -23,9 +23,12 @@ window/size/viewport_width=360
 window/size/viewport_height=640
 window/size/window_width_override=405
 window/size/window_height_override=720
+window/size/window_width_override.pc=540
+window/size/window_height_override.pc=960
 window/stretch/mode="viewport"
 window/stretch/aspect="keep_width"
 window/stretch/scale_mode="integer"
+window/stretch/scale_mode.pc="fractional"
 window/handheld/orientation=1
 
 [input_devices]

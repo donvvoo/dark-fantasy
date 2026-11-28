@@ -20,6 +20,12 @@ var ci: CanvasItem
 var font: FontFile
 var font_bold: FontFile
 var tex := {}
+## Offset added to everything drawn while set (screen shake). Example: px.set_offset(Vector2(2, -1)) ... px.set_offset(Vector2.ZERO)
+var base := Vector2.ZERO
+
+func set_offset(v: Vector2) -> void:
+	base = v.round()
+	ci.draw_set_transform(base, 0.0, Vector2.ONE)
 ## Per sprite: empty rows under the feet and a square face crop, measured once.
 var meta := {}
 
@@ -131,9 +137,9 @@ func sprite(name: String, x: float, y: float, opts: Dictionary = {}) -> void:
 	if opts.get("flash", false): mod = Color(1.0, 0.55, 0.5, mod.a)
 	if opts.get("dark", false): mod = Color(0.2, 0.2, 0.2, mod.a)
 	var rot: float = opts.get("rot", 0.0)
-	ci.draw_set_transform(Vector2(roundf(x), roundf(y)), rot, Vector2.ONE)
+	ci.draw_set_transform(base + Vector2(roundf(x), roundf(y)), rot, Vector2.ONE)
 	ci.draw_texture_rect(t, Rect2(-roundf(w / 2), -h + roundf(foot), w, h), false, mod)
-	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	ci.draw_set_transform(base, 0.0, Vector2.ONE)
 
 ## A texture at 1:1 with its top-left at x, y (icons).
 func icon_tex(name: String, x: float, y: float, dark: bool = false) -> void:

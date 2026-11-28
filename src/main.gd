@@ -68,6 +68,8 @@ var scene := "title"
 var acc := 0.0
 var muted := false
 var toast := {}
+## Rings and slashes where the player tapped the field (presentation only).
+var tap_fx := []
 var pop := {}
 var players: Array[AudioStreamPlayer] = []
 var sounds := {}
@@ -114,8 +116,13 @@ func _update(dt: float) -> void:
 	if pop.has("t"):
 		pop.t -= dt
 		if pop.t <= 0: pop = {}
+	for f in tap_fx: f.t += dt
+	tap_fx = tap_fx.filter(func(f): return f.t < 0.25)
 	if scene == "play":
-		Game.step(dt, hero_x, enemy_x())
+		var s := Game.state
+		s.shake = maxf(0.0, s.shake - dt * 28.0)
+		if s.hitstop > 0: s.hitstop -= dt     # hit stop: the world holds for a few frames
+		else: Game.step(dt, hero_x, enemy_x())
 
 # ---- Input ----------------------------------------------------------------------------------
 
@@ -142,7 +149,9 @@ func _tap(p: Vector2) -> void:
 				return
 			var b := _hit(p)
 			if not b.is_empty(): _press(b.id)
-			elif p.y > HUD_H and p.y < FIELD_B: Game.tap_attack(enemy_x())
+			elif p.y > HUD_H and p.y < FIELD_B:
+				Game.tap_attack(enemy_x())
+				tap_fx.append({"p": p, "t": 0.0})
 
 func _key(k: int) -> void:
 	if scene != "play":
@@ -639,6 +648,8 @@ func _draw_field() -> void:
 	var s := Game.state
 	var t: float = s.t
 	var gy := GROUND_Y
+	var shk: float = s.shake
+	px.set_offset(Vector2(randf_range(-shk, shk), randf_range(-shk, shk) * 0.6) if shk > 0.4 else Vector2.ZERO)
 	Backdrop.draw(px, s, W, HUD_H, gy, FIELD_B, hero_x("knight"))
 	if s.buffs.sanct > 0:
 		var a: float = minf(1.0, s.buffs.sanct) * 0.12
@@ -665,7 +676,7 @@ func _draw_field() -> void:
 		var alpha: float = maxf(0.0, 1.0 - e.dead / 0.4) if e.dead > 0 else 1.0
 		var opts := {"flash": e.flash > 0, "modulate": Color(1, 1, 1, alpha), "rot": e.dead * 1.2 if e.dead > 0 else 0.0}
 		if e.dead == 0: opts.merge(_enemy_motion(e, t))
-		px.sprite(e.kind.id, ex, gy + fly + (e.dead * 30.0 if e.dead > 0 else 0.0), opts)
+		px.sprite(e.kind.id, ex + float(e.get("kb", 0.0)), gy + fly + (e.dead * 30.0 if e.dead > 0 else 0.0), opts)
 		if s.buffs.burn > 0 and e.dead == 0 and int(t * 10) % 2 == 0: flame(ex + (fmod(t * 37.0, 1.0) - 0.5) * 30, gy - 30 - fmod(t * 53.0, 1.0) * 30)
 		if e.dead == 0 and e.x < 0.05:
 			var bw := 120.0 if e.boss else 70.0
@@ -685,6 +696,7 @@ func _draw_field() -> void:
 				for k in 4: px.rect(x - 6 - k * 6, y - 4 + k, 8, 8 - k * 2, Color(PAL.ember, 0.35))
 				flame(x, y)
 	for f in s.fx: _draw_fx(f, gy)
+	for im in s.impacts: _impact(im, gy)
 	for p in s.sparks:
 		if p.get("slash", false):
 			var a: float = 1.0 - p.t / 0.2
@@ -700,9 +712,17 @@ func _draw_field() -> void:
 			px.rect(p.x, gy + p.y, 3, 3, PAL.gold if p.get("gold", false) else PAL.torch_hi)
 	for f in s.floats:
 		var a: float = maxf(0.0, 1.0 - f.t / 0.9)
-		px.text_outlined(f.txt, f.x, gy + f.y - f.t * 40, 20 if f.big else 11, Color(f.color, a))
+		var big: bool = f.big
+		var size := (44.0 if f.t < 0.07 else 20.0) if big else (20.0 if f.t < 0.06 else 11.0)   # numbers pop, then settle
+		var rise: float = f.t * 40.0 - (6.0 * sin(minf(1.0, f.t / 0.15) * PI) if big else 0.0)
+		px.text_outlined(f.txt + ("!" if big else ""), f.x, gy + f.y - rise, size, Color(f.color, a))
+	for f in tap_fx: _tap_ring(f)
+	if s.combo >= 3:
+		var fresh: bool = Game.tune("comboWindow") - float(s.comboT) < 0.1
+		px.text_outlined("%d 콤보" % s.combo, W - 58, HUD_H + 56 - (3 if fresh else 0), 20, PAL.trim_hi if s.combo >= 10 else PAL.ink)
 	if s.mode == "stage" and s.taps < 6 and s.rebirths == 0 and s.lv.knight < Game.tune("autoUnlockLevel"):
 		px.text_outlined("화면을 탭해서 베기", W / 2, HUD_H + 130, 18, Color(PAL.torch_hi, 0.6 + sin(t * 6) * 0.4))
+	px.set_offset(Vector2.ZERO)
 	_draw_cutin()
 	if not toast.is_empty():
 		var a: float = minf(1.0, toast.t / 0.3)
@@ -715,6 +735,43 @@ func _draw_field() -> void:
 		wood_frame(40, 120, W - 80, h)
 		ribbon(W / 2, 112, minf(220, px.text_width(pop.title, 11) + 40), pop.title)
 		for i in lines.size(): px.text(lines[i], W / 2, 144 + i * 16, 11, PAL_PANEL.muted if i > 0 else _on_cream(pop.color))
+
+## A hit landing: a white flash, a four-point star in the attacker's colour and a ring that
+## spreads and fades; crits are bigger. `im` comes from Game.damage (x, y above ground, t, c, big).
+func _impact(im: Dictionary, gy: float) -> void:
+	var p: float = im.t / 0.28
+	var x: float = im.x
+	var y: float = gy + im.y
+	var big: bool = im.big
+	var c: Color = im.c
+	var a := 1.0 - p
+	if p < 0.35:
+		px.disc(x, y, roundi((7.0 if big else 4.0) * (1.0 - p * 2.0)), Color(1, 1, 1, 0.9))
+	var arm := roundf((16.0 if big else 9.0) * (1.0 - p * 0.6))
+	var w := 2 if big else 1
+	px.rect(x - arm, y - w / 2.0, arm * 2, w, Color(1, 1, 1, a))
+	px.rect(x - w / 2.0, y - arm, w, arm * 2, Color(1, 1, 1, a))
+	var d := roundf(arm * 0.5)
+	for k in range(1, int(d)):
+		for sx in [-1, 1]:
+			for sy in [-1, 1]: px.rect(x + sx * k, y + sy * k, 1, 1, Color(c, a))
+	var r := (6.0 + p * (26.0 if big else 15.0))
+	for i in 16:
+		var ang := i * TAU / 16.0
+		px.rect(x + cos(ang) * r, y + sin(ang) * r * 0.8, 2, 2, Color(c, a * 0.9))
+
+## Where the player tapped: two quick slash marks and a small ring.
+func _tap_ring(f: Dictionary) -> void:
+	var p: float = f.t / 0.25
+	var a := 1.0 - p
+	var v: Vector2 = f.p
+	var r := 4.0 + p * 18.0
+	for i in 12:
+		var ang := i * TAU / 12.0
+		px.rect(v.x + cos(ang) * r, v.y + sin(ang) * r, 2, 2, Color(1, 1, 1, a * 0.8))
+	var sl := 10.0 + p * 10.0
+	px.line(v.x - sl, v.y + sl * 0.5, v.x + sl, v.y - sl * 0.5, 1, Color(1, 0.95, 0.8, a))
+	px.line(v.x - sl * 0.6, v.y + sl * 0.8, v.x + sl * 0.8, v.y - sl * 0.2, 1, Color(1, 1, 1, a * 0.7))
 
 ## The ultimate gauge under a hero's feet; full, it pulses and a gold mark floats over the head.
 func _ult_gauge(id: String, x: float, y: float, t: float) -> void:

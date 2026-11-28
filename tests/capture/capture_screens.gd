@@ -35,6 +35,10 @@ func _run() -> void:
 	game.buy_hero(1); game.buy_hero(2)
 	await _wait(60)
 	await _shot("play")
+	for i in 12:
+		main._tap(Vector2(250, 230))
+		await _wait(3)
+	await _shot("hits")
 	if "anim" in OS.get_cmdline_user_args():
 		game.state.lv.pyro = 1
 		for i in 10:
