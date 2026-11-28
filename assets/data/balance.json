@@ -189,5 +189,7 @@
   "shardTower": 1,
   "shardWday": 2,
   "knightCostumeRank1": 1,
-  "knightCostumeRank2": 2
+  "knightCostumeRank2": 2,
+  "tutTaps": 5,
+  "tutKnightLv": 3
 }

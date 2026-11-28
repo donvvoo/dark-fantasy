@@ -48,6 +48,21 @@ func _run() -> void:
 	main._comic_tap(Vector2(180, 300))
 	game.state.storyQ = []
 	await _wait(4)
+	await _shot("tut-tap")
+	game.state.stats.taps = 10; game.state.gold = 200.0
+	await _wait(6)
+	await _shot("tut-upgrade")
+	game.state.tab = "skill"
+	await _wait(6)
+	await _shot("tut-upgrade-tab")
+	game.state.tab = "party"
+	game.state.lv.knight = 3; game.state.gold = 2000.0
+	await _wait(6)
+	await _shot("tut-hire")
+	game.state.lv.archer = 1
+	await _wait(6)
+	await _shot("tut-skill")
+	game.tut_skip()
 	for i in 8:
 		game.tap_attack(main.enemy_x())
 		await _wait(12)

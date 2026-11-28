@@ -1,71 +1,762 @@
 {
-  "_doc": "Comic scenes. Each scene is a page of 2-4 panels shown one at a time. Panel: bg (meadow|forest|village|waste|castle|abyss|title), cast [{id, pose: stand|face, x: 0..1}], say [{who, text}], nar (narration box), sfx (big comic sound). who/id: knight, archer, cleric, pyro, boss_ch1..boss_ch5.",
-  "intro": {"panels": [
-    {"bg": "meadow", "cast": [{"id": "knight", "pose": "stand", "x": 0.5}], "sfx": "쩍!", "say": [{"who": "knight", "text": "오늘도 장작 백 개 완료!"}]},
-    {"bg": "meadow", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "이제 수도로 가서 기사단 급식소 면접을 보는 거야!"}]},
-    {"bg": "meadow", "cast": [{"id": "knight", "pose": "stand", "x": 0.7}], "say": [{"who": "knight", "text": "수도는… 해 뜨는 쪽이랬지?"}], "nar": "※ 해 지는 쪽이다"},
-    {"bg": "title", "cast": [], "nar": "이렇게, 마왕성을 향한 엉뚱한 여정이 시작되었다."}
-  ]},
-  "join_archer": {"panels": [
-    {"bg": "forest", "cast": [{"id": "archer", "pose": "face", "x": 0.3}], "say": [{"who": "archer", "text": "거기 너! 우리 숲 나무를 몽땅 장작으로 만든 게 너지?!"}]},
-    {"bg": "forest", "cast": [{"id": "knight", "pose": "stand", "x": 0.3}, {"id": "archer", "pose": "stand", "x": 0.72}], "sfx": "빠직", "say": [{"who": "knight", "text": "아, 장작 필요하세요? 싸게 드릴게요!"}]},
-    {"bg": "forest", "cast": [{"id": "archer", "pose": "face", "x": 0.7}], "say": [{"who": "archer", "text": "나무값 다 받을 때까지 절대 안 떨어질 거야!"}]},
-    {"bg": "meadow", "cast": [{"id": "archer", "pose": "stand", "x": 0.5}], "say": [{"who": "archer", "text": "길은 내가 안내할게. 엘프 지도로!"}], "nar": "※ 엘프 지도는 북쪽이 아래다"}
-  ]},
-  "join_cleric": {"panels": [
-    {"bg": "meadow", "cast": [{"id": "cleric", "pose": "face", "x": 0.3}], "say": [{"who": "cleric", "text": "신탁이에요… '장작 패는 소리와 함께 용사가 나타나리라'"}], "sfx": "쩍! 쩍!"},
-    {"bg": "meadow", "cast": [{"id": "cleric", "pose": "stand", "x": 0.3}, {"id": "knight", "pose": "stand", "x": 0.72}], "say": [{"who": "cleric", "text": "용사님!!"}, {"who": "knight", "text": "네? 저 면접 보러 가는데요?"}]},
-    {"bg": "meadow", "cast": [{"id": "cleric", "pose": "stand", "x": 0.3}, {"id": "archer", "pose": "stand", "x": 0.72}], "say": [{"who": "cleric", "text": "역시! 겸손하시기까지!"}, {"who": "archer", "text": "…말을 안 듣는 타입이구나"}]},
-    {"bg": "meadow", "cast": [{"id": "cleric", "pose": "face", "x": 0.7}], "say": [{"who": "cleric", "text": "치유 마법은 떨어졌지만… 도시락은 자신 있어요!"}]}
-  ]},
-  "join_pyro": {"panels": [
-    {"bg": "village", "cast": [{"id": "pyro", "pose": "stand", "x": 0.5}], "sfx": "콰광!!", "say": [{"who": "pyro", "text": "콜록… 또 폭발했네"}]},
-    {"bg": "village", "cast": [{"id": "pyro", "pose": "face", "x": 0.3}], "say": [{"who": "pyro", "text": "마탑에서 쫓겨났어. 마왕이라도 잡아 오면 복학시켜 준대!"}]},
-    {"bg": "village", "cast": [{"id": "pyro", "pose": "stand", "x": 0.28}, {"id": "knight", "pose": "stand", "x": 0.72}], "say": [{"who": "pyro", "text": "너희도 마왕 잡으러 가지? 다들 복학하려고!"}, {"who": "knight", "text": "아뇨, 면접…"}]},
-    {"bg": "title", "cast": [{"id": "pyro", "pose": "face", "x": 0.7}], "say": [{"who": "pyro", "text": "좋아, 같이 가자!"}], "sfx": "콰광!", "nar": "서로 다른 데 가는 줄 아는 4인 파티가 완성되었다."}
-  ]},
-  "boss1": {"panels": [
-    {"bg": "meadow", "cast": [{"id": "boss_ch1", "pose": "stand", "x": 0.6}], "say": [{"who": "boss_ch1", "text": "여기는 슬라임 왕국! 통행세를 내라!"}]},
-    {"bg": "meadow", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "아, 면접 접수처인가요? 잘 부탁드립니다!"}]}
-  ]},
-  "down1": {"panels": [
-    {"bg": "meadow", "cast": [{"id": "knight", "pose": "stand", "x": 0.4}], "sfx": "휘익—", "say": [{"who": "knight", "text": "앗, 습관이 그만…"}]},
-    {"bg": "meadow", "cast": [{"id": "archer", "pose": "face", "x": 0.7}], "say": [{"who": "archer", "text": "접수처를 베면 어떡해!"}]}
-  ]},
-  "boss2": {"panels": [
-    {"bg": "forest", "cast": [{"id": "boss_ch2", "pose": "stand", "x": 0.62}], "say": [{"who": "boss_ch2", "text": "숲을 해친 자… 용서치 않으리…"}]},
-    {"bg": "forest", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "평생 쓸 장작이다…!"}]},
-    {"bg": "forest", "cast": [{"id": "archer", "pose": "face", "x": 0.7}], "say": [{"who": "archer", "text": "안 돼애애!"}]}
-  ]},
-  "down2": {"panels": [
-    {"bg": "forest", "cast": [{"id": "archer", "pose": "face", "x": 0.3}], "say": [{"who": "archer", "text": "배상금이… 두 배가 됐어…"}]},
-    {"bg": "forest", "cast": [{"id": "cleric", "pose": "face", "x": 0.7}], "say": [{"who": "cleric", "text": "기운 내세요! 도시락 드실래요?"}]}
-  ]},
-  "boss3": {"panels": [
-    {"bg": "village", "cast": [{"id": "boss_ch3", "pose": "stand", "x": 0.62}], "say": [{"who": "boss_ch3", "text": "나는 옛 기사단의… 신입이 왔는가…"}]},
-    {"bg": "village", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "선배님! 면접 연습 부탁드립니다!"}]}
-  ]},
-  "down3": {"panels": [
-    {"bg": "village", "cast": [{"id": "boss_ch3", "pose": "stand", "x": 0.6}], "say": [{"who": "boss_ch3", "text": "이렇게 열정적인 후배라니… 이제 편히 쉬겠군…"}], "nar": "선배는 성불했다"},
-    {"bg": "village", "cast": [{"id": "pyro", "pose": "face", "x": 0.7}], "say": [{"who": "pyro", "text": "어? 저 사람 사라졌는데?"}]}
-  ]},
-  "boss4": {"panels": [
-    {"bg": "waste", "cast": [{"id": "boss_ch4", "pose": "stand", "x": 0.62}], "sfx": "크아앙!", "say": [{"who": "boss_ch4", "text": "내 둥지를 날려 버린 녀석이 누구냐!!"}]},
-    {"bg": "waste", "cast": [{"id": "pyro", "pose": "face", "x": 0.3}], "say": [{"who": "pyro", "text": "그, 그건 자연 현상이에요…"}]}
-  ]},
-  "down4": {"panels": [
-    {"bg": "waste", "cast": [{"id": "cleric", "pose": "face", "x": 0.3}], "say": [{"who": "cleric", "text": "노아 씨, 사과하세요."}]},
-    {"bg": "waste", "cast": [{"id": "pyro", "pose": "face", "x": 0.7}], "say": [{"who": "pyro", "text": "…다음엔 조금만 터트릴게."}]}
-  ]},
-  "boss5": {"panels": [
-    {"bg": "castle", "cast": [{"id": "boss_ch5", "pose": "stand", "x": 0.62}], "say": [{"who": "boss_ch5", "text": "용사 파티여… 드디어 왔구나."}]},
-    {"bg": "castle", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "여기가 기사단 본부군요! 잘 부탁드립니다, 면접관님!"}]},
-    {"bg": "castle", "cast": [{"id": "boss_ch5", "pose": "stand", "x": 0.6}], "say": [{"who": "boss_ch5", "text": "…면접관?"}]}
-  ]},
-  "down5": {"panels": [
-    {"bg": "castle", "cast": [{"id": "knight", "pose": "stand", "x": 0.4}], "sfx": "휘익—!!", "nar": "…습관처럼 휘둘렀더니"},
-    {"bg": "castle", "cast": [{"id": "boss_ch5", "pose": "stand", "x": 0.55}], "nar": "검만 휘둘렀더니, 마왕을 베었다?!", "say": [{"who": "boss_ch5", "text": "크윽… 진정한 어둠은 이 아래 심연에…"}]},
-    {"bg": "abyss", "cast": [{"id": "knight", "pose": "face", "x": 0.3}], "say": [{"who": "knight", "text": "아, 2차 면접은 지하에서 보는구나!"}]},
-    {"bg": "abyss", "cast": [{"id": "archer", "pose": "stand", "x": 0.18}, {"id": "cleric", "pose": "stand", "x": 0.5}, {"id": "pyro", "pose": "stand", "x": 0.82}], "say": [{"who": "archer", "text": "배상금!"}, {"who": "cleric", "text": "신탁 2편!"}, {"who": "pyro", "text": "복학 점수!"}], "nar": "그렇게, 끝없는 심연이 시작되었다."}
-  ]}
+ "_doc": "Comic scenes. Each scene is a page of 2-4 panels shown one at a time. Panel: bg (meadow|forest|village|waste|castle|abyss|title), cast [{id, pose: stand|face, x: 0..1}], say [{who, text}], nar (narration box), sfx (big comic sound). who/id: knight, archer, cleric, pyro, boss_ch1..boss_ch5.",
+ "intro": {
+  "panels": [
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "prop_stump",
+      "pose": "stand",
+      "x": 0.72
+     },
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.38
+     }
+    ],
+    "sfx": "쩍!",
+    "say": [
+     {
+      "who": "knight",
+      "text": "오늘도 장작 백 개 완료!"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "이제 수도로 가서 기사단 급식소 면접을 보는 거야!"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "prop_logs",
+      "pose": "stand",
+      "x": 0.3
+     },
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "수도는… 해 뜨는 쪽이랬지?"
+     }
+    ],
+    "nar": "※ 해 지는 쪽이다"
+   },
+   {
+    "bg": "title",
+    "cast": [],
+    "nar": "이렇게, 마왕성을 향한 엉뚱한 여정이 시작되었다."
+   }
+  ]
+ },
+ "join_archer": {
+  "panels": [
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "거기 너! 우리 숲 나무를 몽땅 장작으로 만든 게 너지?!"
+     }
+    ]
+   },
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "prop_logs",
+      "pose": "stand",
+      "x": 0.5
+     },
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.3
+     },
+     {
+      "id": "archer",
+      "pose": "stand",
+      "x": 0.72
+     }
+    ],
+    "sfx": "빠직",
+    "say": [
+     {
+      "who": "knight",
+      "text": "아, 장작 필요하세요? 싸게 드릴게요!"
+     }
+    ]
+   },
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "나무값 다 받을 때까지 절대 안 떨어질 거야!"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "stand",
+      "x": 0.5
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "길은 내가 안내할게. 엘프 지도로!"
+     }
+    ],
+    "nar": "※ 엘프 지도는 북쪽이 아래다"
+   }
+  ]
+ },
+ "join_cleric": {
+  "panels": [
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "신탁이에요… '장작 패는 소리와 함께 용사가 나타나리라'"
+     }
+    ],
+    "sfx": "쩍! 쩍!"
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "stand",
+      "x": 0.3
+     },
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.72
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "용사님!!"
+     },
+     {
+      "who": "knight",
+      "text": "네? 저 면접 보러 가는데요?"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "stand",
+      "x": 0.3
+     },
+     {
+      "id": "archer",
+      "pose": "stand",
+      "x": 0.72
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "역시! 겸손하시기까지!"
+     },
+     {
+      "who": "archer",
+      "text": "…말을 안 듣는 타입이구나"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "치유 마법은 떨어졌지만… 도시락은 자신 있어요!"
+     }
+    ]
+   }
+  ]
+ },
+ "join_pyro": {
+  "panels": [
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "stand",
+      "x": 0.5
+     }
+    ],
+    "sfx": "콰광!!",
+    "say": [
+     {
+      "who": "pyro",
+      "text": "콜록… 또 폭발했네"
+     }
+    ]
+   },
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "마탑에서 쫓겨났어. 마왕이라도 잡아 오면 복학시켜 준대!"
+     }
+    ]
+   },
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "stand",
+      "x": 0.28
+     },
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.72
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "너희도 마왕 잡으러 가지? 다들 복학하려고!"
+     },
+     {
+      "who": "knight",
+      "text": "아뇨, 면접…"
+     }
+    ]
+   },
+   {
+    "bg": "title",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "좋아, 같이 가자!"
+     }
+    ],
+    "sfx": "콰광!",
+    "nar": "서로 다른 데 가는 줄 아는 4인 파티가 완성되었다."
+   }
+  ]
+ },
+ "boss1": {
+  "panels": [
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "boss_ch1",
+      "pose": "stand",
+      "x": 0.6
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch1",
+      "text": "여기는 슬라임 왕국! 통행세를 내라!"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "아, 면접 접수처인가요? 잘 부탁드립니다!"
+     }
+    ]
+   }
+  ]
+ },
+ "down1": {
+  "panels": [
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.4
+     }
+    ],
+    "sfx": "휘익—",
+    "say": [
+     {
+      "who": "knight",
+      "text": "앗, 습관이 그만…"
+     }
+    ]
+   },
+   {
+    "bg": "meadow",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "접수처를 베면 어떡해!"
+     }
+    ]
+   }
+  ]
+ },
+ "boss2": {
+  "panels": [
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "boss_ch2",
+      "pose": "stand",
+      "x": 0.62
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch2",
+      "text": "숲을 해친 자… 용서치 않으리…"
+     }
+    ]
+   },
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "평생 쓸 장작이다…!"
+     }
+    ]
+   },
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "안 돼애애!"
+     }
+    ]
+   }
+  ]
+ },
+ "down2": {
+  "panels": [
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "배상금이… 두 배가 됐어…"
+     }
+    ]
+   },
+   {
+    "bg": "forest",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "기운 내세요! 도시락 드실래요?"
+     }
+    ]
+   }
+  ]
+ },
+ "boss3": {
+  "panels": [
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "boss_ch3",
+      "pose": "stand",
+      "x": 0.62
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch3",
+      "text": "나는 옛 기사단의… 신입이 왔는가…"
+     }
+    ]
+   },
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "선배님! 면접 연습 부탁드립니다!"
+     }
+    ]
+   }
+  ]
+ },
+ "down3": {
+  "panels": [
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "boss_ch3",
+      "pose": "stand",
+      "x": 0.6
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch3",
+      "text": "이렇게 열정적인 후배라니… 이제 편히 쉬겠군…"
+     }
+    ],
+    "nar": "선배는 성불했다"
+   },
+   {
+    "bg": "village",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "어? 저 사람 사라졌는데?"
+     }
+    ]
+   }
+  ]
+ },
+ "boss4": {
+  "panels": [
+   {
+    "bg": "waste",
+    "cast": [
+     {
+      "id": "boss_ch4",
+      "pose": "stand",
+      "x": 0.62
+     }
+    ],
+    "sfx": "크아앙!",
+    "say": [
+     {
+      "who": "boss_ch4",
+      "text": "내 둥지를 날려 버린 녀석이 누구냐!!"
+     }
+    ]
+   },
+   {
+    "bg": "waste",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "그, 그건 자연 현상이에요…"
+     }
+    ]
+   }
+  ]
+ },
+ "down4": {
+  "panels": [
+   {
+    "bg": "waste",
+    "cast": [
+     {
+      "id": "cleric",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "cleric",
+      "text": "노아 씨, 사과하세요."
+     }
+    ]
+   },
+   {
+    "bg": "waste",
+    "cast": [
+     {
+      "id": "pyro",
+      "pose": "face",
+      "x": 0.7
+     }
+    ],
+    "say": [
+     {
+      "who": "pyro",
+      "text": "…다음엔 조금만 터트릴게."
+     }
+    ]
+   }
+  ]
+ },
+ "boss5": {
+  "panels": [
+   {
+    "bg": "castle",
+    "cast": [
+     {
+      "id": "boss_ch5",
+      "pose": "stand",
+      "x": 0.62
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch5",
+      "text": "용사 파티여… 드디어 왔구나."
+     }
+    ]
+   },
+   {
+    "bg": "castle",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "여기가 기사단 본부군요! 잘 부탁드립니다, 면접관님!"
+     }
+    ]
+   },
+   {
+    "bg": "castle",
+    "cast": [
+     {
+      "id": "boss_ch5",
+      "pose": "stand",
+      "x": 0.6
+     }
+    ],
+    "say": [
+     {
+      "who": "boss_ch5",
+      "text": "…면접관?"
+     }
+    ]
+   }
+  ]
+ },
+ "down5": {
+  "panels": [
+   {
+    "bg": "castle",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "stand",
+      "x": 0.4
+     }
+    ],
+    "sfx": "휘익—!!",
+    "nar": "…습관처럼 휘둘렀더니"
+   },
+   {
+    "bg": "castle",
+    "cast": [
+     {
+      "id": "boss_ch5",
+      "pose": "stand",
+      "x": 0.55
+     }
+    ],
+    "nar": "검만 휘둘렀더니, 마왕을 베었다?!",
+    "say": [
+     {
+      "who": "boss_ch5",
+      "text": "크윽… 진정한 어둠은 이 아래 심연에…"
+     }
+    ]
+   },
+   {
+    "bg": "abyss",
+    "cast": [
+     {
+      "id": "knight",
+      "pose": "face",
+      "x": 0.3
+     }
+    ],
+    "say": [
+     {
+      "who": "knight",
+      "text": "아, 2차 면접은 지하에서 보는구나!"
+     }
+    ]
+   },
+   {
+    "bg": "abyss",
+    "cast": [
+     {
+      "id": "archer",
+      "pose": "stand",
+      "x": 0.18
+     },
+     {
+      "id": "cleric",
+      "pose": "stand",
+      "x": 0.5
+     },
+     {
+      "id": "pyro",
+      "pose": "stand",
+      "x": 0.82
+     }
+    ],
+    "say": [
+     {
+      "who": "archer",
+      "text": "배상금!"
+     },
+     {
+      "who": "cleric",
+      "text": "신탁 2편!"
+     },
+     {
+      "who": "pyro",
+      "text": "복학 점수!"
+     }
+    ],
+    "nar": "그렇게, 끝없는 심연이 시작되었다."
+   }
+  ]
+ }
 }

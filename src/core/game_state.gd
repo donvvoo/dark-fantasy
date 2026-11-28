@@ -139,6 +139,19 @@ const RELIC_SETS := [
 	{"name": "마왕 토벌대", "of": [3, 4, 7], "desc": "보스 피해 +%d%%", "k": "setSlayer", "kind": "boss"},
 	{"name": "시련의 증표", "of": [5, 6, 8], "desc": "금화 +%d%%", "k": "setTrial", "kind": "gold"},
 ]
+## Tutorial steps, in order. A step shows once its "when" holds and closes once its "done" holds
+## (see tut_when / tut_done); "ack" steps also close when the guide box is tapped.
+## `who` speaks (a hero id), `target` names the button the hand points at ("field" = the enemy).
+const TUTORIAL := [
+	{"id": "tap", "who": "knight", "target": "field", "say": "몬스터는 장작이랑 비슷해.\n화면을 톡톡 눌러서 직접 패 보자!"},
+	{"id": "upgrade", "who": "knight", "target": "buy:0", "say": "금화가 모였다! [강화]로 나를 키우자.\n면접 전에 근육 좀 붙여야지…"},
+	{"id": "hire", "who": "knight", "target": "buy:1", "say": "동료를 고용할 수 있다!\n길을 안다는 엘프가 있다던데…?"},
+	{"id": "skill", "who": "archer", "target": "cast:0", "ack": true, "say": "스킬 칸을 눌러 직접 써도 되고,\nAUTO가 켜져 있으면 알아서 써 줘!"},
+	{"id": "boss", "who": "archer", "target": "bossbar", "ack": true, "say": "보스야! 빨간 시간 막대가 닳기 전에 잡자.\n못 잡으면 강해져서 다시 도전!"},
+	{"id": "gear", "who": "archer", "target": "equip", "say": "장비가 떨어졌어!\n장비 탭에서 [장착]해 봐."},
+	{"id": "dungeon", "who": "knight", "target": "dungeon", "say": "열쇠가 있다! 모험 탭의 지하묘지에서\n강화석을 캐 오자. 장작보다 무겁겠지…"},
+]
+
 ## Chapter names, one backdrop zone each; the last entry is the endless abyss past the demon king.
 const ZONE_NAMES := ["푸른 초원", "어둠의 숲", "무너진 마을", "불타는 황야", "마왕성", "심연"]
 const DAILY := [
@@ -161,7 +174,7 @@ const ACH := [
 ]
 const RES_NAMES := {"shards": "유물 조각", "stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["shards", "relicLv", "wdayWins", "pets", "pet", "eggs", "story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["tut", "shards", "relicLv", "wdayWins", "pets", "pet", "eggs", "story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
@@ -207,7 +220,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
 		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
-		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0, "shards": 0, "relicLv": {}, "relicSel": 0, "wdayWins": 0,
+		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0, "tut": 0, "shards": 0, "relicLv": {}, "relicSel": 0, "wdayWins": 0,
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -583,6 +596,55 @@ func spawn_enemy(instant: bool) -> void:
 			toast("보스 출현: %s" % kind.name, C_THREAT)
 			sfx("boss")
 	state.enemy = {"kind": kind, "boss": boss, "hp": hp, "max": hp, "x": 0.0 if instant else 1.0, "flash": 0.0, "dead": 0.0, "lunge": 0.0, "kb": 0.0}
+
+# ---- Tutorial -------------------------------------------------------------------------------
+
+## The step now in progress ({} when the tutorial is over or skipped).
+func tut_step() -> Dictionary:
+	return TUTORIAL[state.tut] if state.tut >= 0 and state.tut < TUTORIAL.size() else {}
+
+## Whether a step's moment has come (its guide shows only then).
+func tut_when(id: String) -> bool:
+	var s := state
+	match id:
+		"tap": return s.mode == "stage"
+		"upgrade": return s.lv.knight > 0 and s.gold >= hero_cost(HEROES[0])
+		"hire": return s.gold >= hero_cost(HEROES[1])
+		"skill": return s.slots[0] != null and s.mode == "stage"
+		"boss": return s.mode == "stage" and s.enemy != null and s.enemy.boss
+		"gear": return s.drop != null
+		"dungeon": return s.mode == "stage" and s.keys > 0 and int(s.stats.bossKills) > 0
+	return true
+
+## Whether a step is finished.
+## Example: "tap" is done after tutTaps taps; "hire" once the archer has joined.
+func tut_done(id: String) -> bool:
+	var s := state
+	match id:
+		"tap": return int(s.stats.taps) >= int(tune("tutTaps"))
+		"upgrade": return s.lv.knight >= int(tune("tutKnightLv"))
+		"hire": return s.lv.archer > 0
+		"skill": return false
+		"boss": return int(s.stats.bossKills) > 0
+		"gear": return s.gear.weapon != null or s.gear.armor != null
+		"dungeon": return int(s.stats.dungeons) > 0
+	return true
+
+## Moves past every finished step (a returning player skips through at once).
+func tut_advance() -> void:
+	while not tut_step().is_empty() and tut_done(tut_step().id):
+		state.tut += 1
+
+## The guide box was tapped: an "ack" step closes.
+func tut_ack() -> void:
+	var st := tut_step()
+	if st.get("ack", false):
+		state.tut += 1
+		tut_advance()
+
+## Turns the whole tutorial off.
+func tut_skip() -> void:
+	state.tut = TUTORIAL.size()
 
 ## Seconds to beat a road boss: the base, the frost spirit, the ghost pet and the hourglass relic.
 func boss_time() -> float: return tune("bossTime") + frost_bonus() + pet_bonus("p_ghost") + relic_value(5)
@@ -1216,6 +1278,7 @@ func continue_save() -> bool:
 	for k in s:
 		if state.has(k): state[k] = s[k]
 	_fix_numbers()
+	if not s.has("tut") and state.bestStage > int(tune("bossEvery")): state.tut = TUTORIAL.size()   # saves from before the tutorial
 	state.buffs = {"sanct": 0.0, "cry": 0.0, "gold": 0.0, "burn": 0.0}
 	state.skillCd = {}
 	spawn_enemy(true)
@@ -1245,7 +1308,7 @@ func _fix_numbers() -> void:
 	state.attend.idx = int(state.attend.idx)
 	state.relics = state.relics.map(func(v): return int(v))
 	for k in state.relicLv: state.relicLv[k] = int(state.relicLv[k])
-	state.shards = int(state.shards); state.relicSel = int(state.relicSel); state.wdayWins = int(state.wdayWins)
+	state.tut = int(state.tut); state.shards = int(state.shards); state.relicSel = int(state.relicSel); state.wdayWins = int(state.wdayWins)
 	for k in state.exped: state.exped[k] = float(state.exped[k])
 	for k in state.pets: state.pets[k] = int(state.pets[k])
 	state.eggs = int(state.eggs)
@@ -1270,6 +1333,7 @@ func claim_away() -> void:
 ## Advances the battle by `dt`. `hero_x` maps a hero id to its x; `enemy_x` is the target's x.
 func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 	state.t += dt
+	tut_advance()
 	state.playTime += dt
 	state.dayT += dt
 	if state.dayT > 60.0:

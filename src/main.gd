@@ -229,6 +229,8 @@ func _press(id: String) -> void:
 		"mute": muted = not muted
 		"boss": Game.challenge_boss()
 		"leave": Game.leave_mode(false)
+		"tutok": Game.tut_ack()
+		"tutskip": Game.tut_skip()
 		"auto": s.autoSkill = not s.autoSkill
 		"cast":
 			var id2 = s.slots[int(v)]
@@ -346,7 +348,101 @@ func buttons() -> Array:
 				for i in Game.ACH.size(): b.append({"id": "qa:" + Game.ACH[i].id, "x": W - 80, "y": P + 36 + i * 31, "w": 70, "h": 28})
 			else:
 				b.append({"id": "qatt", "x": 60, "y": P + 186, "w": W - 120, "h": 34})
+	var tb := _tut_box()
+	if not tb.is_empty():   # the guide box sits on top of everything
+		b.append({"id": "tutok", "x": tb.x, "y": tb.y, "w": tb.w, "h": tb.h})
+		if not tb.step.get("ack", false): b.append({"id": "tutskip", "x": tb.x + tb.w - 70, "y": tb.y + tb.h - 18, "w": 70, "h": 18})
 	return b
+
+# ---- Tutorial guide ---------------------------------------------------------------------------
+
+## The tutorial step to show now, or {} (none, or something else holds the screen).
+func _tut_show() -> Dictionary:
+	var s := Game.state
+	if scene != "play" or s.away != null or not fade.is_empty(): return {}
+	var st := Game.tut_step()
+	if st.is_empty() or not Game.tut_when(st.id): return {}
+	return st
+
+## Where the hand points for a step: the button itself, or first the tab (and sub-tab) it lives on.
+func _tut_target(st: Dictionary) -> Rect2:
+	var s := Game.state
+	var id: String = st.target
+	match id:
+		"field": return Rect2(enemy_x() - 28, GROUND_Y - 76, 56, 80)
+		"bossbar": return Rect2(4, FIELD_B + 2, W - 8, 14)
+	if id.begins_with("buy:") and s.tab != "party": id = "tab:party"
+	elif id == "equip" and s.tab != "gear": id = "tab:gear"
+	elif id == "dungeon":
+		if s.tab != "adv": id = "tab:adv"
+		elif s.get("advView", "dungeon") != "dungeon": id = "av:dungeon"
+	var b := _btn(id)
+	return Rect2() if b.is_empty() else Rect2(b.x, b.y, b.w, b.h)
+
+## The guide box: over the panel when the hand points into the field, else just under the HUD.
+func _tut_box() -> Dictionary:
+	var st := _tut_show()
+	if st.is_empty(): return {}
+	var r := _tut_target(st)
+	if r.size == Vector2.ZERO: return {}
+	var y := PANEL_Y + 6 if r.position.y < FIELD_B else HUD_H + 52
+	return {"x": 8, "y": y, "w": W - 16, "h": 52, "step": st, "target": r}
+
+func _draw_tutorial() -> void:
+	var tb := _tut_box()
+	if tb.is_empty(): return
+	var st: Dictionary = tb.step
+	var r: Rect2 = tb.target
+	var t: float = Game.state.t
+	# pulsing frame around the target
+	var a := 0.55 + 0.45 * sin(t * 6.0)
+	var c := Color(1.0, 0.86, 0.35, a)
+	var g := r.grow(2 + roundi(sin(t * 6.0)))
+	for k in 2:   # dark rim, then the bright pulsing frame inside it
+		var cc := Color(0.1, 0.06, 0.12, 0.8) if k == 0 else c
+		var q := g.grow(1) if k == 0 else g
+		var th := 5 if k == 0 else 3
+		px.rect(q.position.x, q.position.y, q.size.x, th, cc); px.rect(q.position.x, q.end.y - th, q.size.x, th, cc)
+		px.rect(q.position.x, q.position.y, th, q.size.y, cc); px.rect(q.end.x - th, q.position.y, th, q.size.y, cc)
+	# the pointing hand, bobbing toward the target from below (or above, near the bottom tabs)
+	var up := r.end.y + 36 > H
+	var bob := roundi(sin(t * 7.0) * 3.0)
+	var hx := r.get_center().x - 8
+	var hy := (r.position.y - 34 - bob) if up else (r.end.y - 6 + bob)
+	px.bitmap(HAND_DOWN if up else HAND_UP, hx, hy, HAND_PAL, 2)
+	# the guide box
+	card(tb.x, tb.y, tb.w, tb.h, PAL_PANEL.trim, Color("fff3d0"))
+	px.rect(tb.x + 4, tb.y + 5, 42, 42, PAL_PANEL.black)
+	px.portrait(Game.hero_sprite(st.who), tb.x + 5, tb.y + 6, false)
+	var lines: PackedStringArray = String(st.say).split("\n")
+	for i in lines.size(): px.text(lines[i], tb.x + 54, tb.y + 14 + i * 15, 11, PAL_PANEL.ink, "left", false)
+	px.text(("확인 ▶" if st.get("ack", false) else "건너뛰기"), tb.x + tb.w - 8, tb.y + tb.h - 9, 11, PAL_PANEL.trim_hi if st.get("ack", false) else PAL_PANEL.muted, "right", st.get("ack", false))
+
+## A small pointing hand (12x16), finger up; flipped for pointing down.
+const HAND_UP := [
+	"....kk......",
+	"...kwwk.....",
+	"...kwwk.....",
+	"...kwwk.....",
+	"...kwwkkk...",
+	"...kwwkwwkk.",
+	".kkkwwkwwkwk",
+	"kwwkwwwwwkwk",
+	"kwwwwwwwwwwk",
+	".kwwwwwwwwwk",
+	".kwwwwwwwwwk",
+	"..kwwwwwwwk.",
+	"..kwwwwwwwk.",
+	"...kwwwwwk..",
+	"...kssssk...",
+	"....kkkk....",
+]
+var HAND_DOWN: Array = _flipped(HAND_UP)
+static func _flipped(rows: Array) -> Array:
+	var r := rows.duplicate()
+	r.reverse()
+	return r
+const HAND_PAL := {"k": Color("2a1e30"), "w": Color("fff6e6"), "s": Color("f2c48a")}
 
 func _btn(id: String) -> Dictionary:
 	for b in buttons_cache:
@@ -509,7 +605,7 @@ func _comic_panel(r: Rect2, p: Dictionary, age: float) -> void:
 	for c in p.get("cast", []):
 		var id: String = c.id
 		var hero := COMIC_NAMES.has(id)
-		var name := Game.hero_sprite(id) if hero else id
+		var name := (("knight" if id == "knight" else Game.hero_sprite(id)) if hero else id)   # Kain is always the village lad in the comics
 		var cx := r.position.x + float(c.get("x", 0.5)) * r.size.x
 		if c.get("pose", "stand") == "face" and hero and px.texture(name + "_face") != null:
 			var s := 80.0 if r.size.y >= 120 else 40.0
@@ -775,6 +871,7 @@ func _draw_play() -> void:
 	_draw_hud()
 	_draw_strip()
 	_draw_panel()
+	_draw_tutorial()
 	_draw_away()
 
 func _draw_field() -> void:
