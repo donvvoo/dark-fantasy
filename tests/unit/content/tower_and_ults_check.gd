@@ -23,7 +23,7 @@ func _initialize() -> void:
 	if g.state.wdayTickets != int(g.tune("wdayTickets")): fails += 1; print("FAIL tickets should refill")
 	var r: Dictionary = g.wday_reward()
 	for k in r:
-		if not k in ["gold", "stones", "souls"]: fails += 1; print("FAIL odd reward key ", k)
+		if not k in ["gold", "stones", "souls", "shards"]: fails += 1; print("FAIL odd reward key ", k)
 	print("tower and ults: %d failed" % fails)
 	g.free()
 	quit(1 if fails else 0)

@@ -91,6 +91,11 @@ func _run() -> void:
 	game.state.advView = "pet"
 	await _wait(20)
 	await _shot("pets")
+	game.state.relics = [0, 1, 2, 3, 5, 6]; game.state.relicLv = {"0": 3, "1": 2, "2": 2, "3": 1, "5": 4, "6": 1}
+	game.state.shards = 14; game.state.relicSel = 0
+	game.state.advView = "relic"
+	await _shot("relics")
+	game.state.relics = []; game.state.relicLv = {}
 	game.state.advView = "dungeon"
 	game.enter_tower()
 	await _wait(60)

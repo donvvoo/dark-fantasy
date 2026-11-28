@@ -119,13 +119,25 @@ const ULTS := {
 	"cleric": {"name": "성광의 축복", "desc": "%d초 동안 모든 피해 증가"},
 	"pyro": {"name": "메테오", "desc": "파티 피해 x%s 폭발 + 화상"},
 }
-## One relic per chapter boss, won the first time it falls; kept through rebirth. `k` names the balance value.
+## Relics: one per chapter boss (won the first time it falls), four more from the tower, the weekday
+## dungeon and the abyss. Kept through rebirth, levelled with relic shards. `k` names the balance value;
+## `kind` says how the value applies: "pct" a +% multiplier, "mult" a straight multiplier, "flat" added as is.
 const RELICS := [
-	{"name": "초원의 깃털", "desc": "금화 +%d%%", "k": "relicGold"},
-	{"name": "숲의 정수", "desc": "모든 피해 +%d%%", "k": "relicDamage"},
-	{"name": "간수의 열쇠", "desc": "탭 피해 +%d%%", "k": "relicTap"},
-	{"name": "비룡의 심장", "desc": "보스 피해 +%d%%", "k": "relicBoss"},
-	{"name": "마왕의 왕관", "desc": "모든 피해 x%d", "k": "relicCrown"},
+	{"name": "초원의 깃털", "desc": "금화 +%s%%", "k": "relicGold", "kind": "pct", "from": "1챕터 보스 첫 처치"},
+	{"name": "숲의 정수", "desc": "모든 피해 +%s%%", "k": "relicDamage", "kind": "pct", "from": "2챕터 보스 첫 처치"},
+	{"name": "간수의 열쇠", "desc": "탭 피해 +%s%%", "k": "relicTap", "kind": "pct", "from": "3챕터 보스 첫 처치"},
+	{"name": "비룡의 심장", "desc": "보스 피해 +%s%%", "k": "relicBoss", "kind": "pct", "from": "4챕터 보스 첫 처치"},
+	{"name": "마왕의 왕관", "desc": "모든 피해 x%s", "k": "relicCrown", "kind": "mult", "from": "마왕 첫 처치"},
+	{"name": "시련의 모래시계", "desc": "보스 제한시간 +%s초", "k": "relicTime", "kind": "flat", "from": "시련의 탑 %d층 돌파"},
+	{"name": "미믹의 금니", "desc": "금화 +%s%%", "k": "relicMimic", "kind": "pct", "from": "요일 던전 첫 승리"},
+	{"name": "심연의 눈", "desc": "치명타 확률 +%s%%", "k": "relicCrit", "kind": "pct", "from": "심연 %d층 보스 처치"},
+	{"name": "탑주의 홀", "desc": "탭 피해 +%s%%", "k": "relicSceptre", "kind": "pct", "from": "시련의 탑 %d층 돌파"},
+]
+## Relic sets: owning all three gives the bonus, times the lowest level among them (the set level).
+const RELIC_SETS := [
+	{"name": "여정의 시작", "of": [0, 1, 2], "desc": "모든 피해 +%d%%", "k": "setJourney", "kind": "damage"},
+	{"name": "마왕 토벌대", "of": [3, 4, 7], "desc": "보스 피해 +%d%%", "k": "setSlayer", "kind": "boss"},
+	{"name": "시련의 증표", "of": [5, 6, 8], "desc": "금화 +%d%%", "k": "setTrial", "kind": "gold"},
 ]
 ## Chapter names, one backdrop zone each; the last entry is the endless abyss past the demon king.
 const ZONE_NAMES := ["푸른 초원", "어둠의 숲", "무너진 마을", "불타는 황야", "마왕성", "심연"]
@@ -147,9 +159,9 @@ const ACH := [
 	{"id": "rank", "name": "기사단 서열", "tiers": [1, 2, 3, 4, 5], "reward": "scrolls", "per": 4},
 	{"id": "crypt", "name": "지하묘지 층", "tiers": [3, 6, 10, 20], "reward": "stones", "per": 80},
 ]
-const RES_NAMES := {"stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
+const RES_NAMES := {"shards": "유물 조각", "stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["pets", "pet", "eggs", "story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["shards", "relicLv", "wdayWins", "pets", "pet", "eggs", "story", "exped", "relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
@@ -195,7 +207,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
 		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
-		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0,
+		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0, "shards": 0, "relicLv": {}, "relicSel": 0, "wdayWins": 0,
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
@@ -272,21 +284,77 @@ func gear_pct(slot: String) -> int:
 func skill_k(id: String) -> float: return 1.0 + tune("skillLvStep") * (int(state.skillLv.get(id, 1)) - 1)
 
 func has_relic(i: int) -> bool: return state.relics.has(i)
-## A relic's effect as text, e.g. relic_desc(0) -> "금화 +30%".
-func relic_desc(i: int) -> String:
-	var v := tune(RELICS[i].k)
-	return RELICS[i].desc % (int(v) if i == 4 else int(round(v * 100)))
+## A relic's level: 0 if not owned, 1 when won, up to relicMaxLv.
+func relic_lv(i: int) -> int: return int(state.relicLv.get(str(i), 1)) if has_relic(i) else 0
+## A relic's value at a level (its own level by default; 0 if not owned).
+## Each level past 1 adds relicLvStep of the base; the crown (a straight multiplier) adds relicCrownStep.
+## Example: relicGold 0.3, relicLvStep 0.5 -> Lv1 0.3, Lv3 0.6.
+func relic_value(i: int, lv: int = -1) -> float:
+	if lv < 0: lv = relic_lv(i)
+	if lv <= 0: return 0.0
+	var base := tune(RELICS[i].k)
+	if RELICS[i].kind == "mult": return base + (lv - 1) * tune("relicCrownStep")
+	return base * (1.0 + (lv - 1) * tune("relicLvStep"))
+## A relic's effect as text, e.g. relic_desc(0) -> "금화 +30%"; lv 0 shows the level-1 effect.
+func relic_desc(i: int, lv: int = -1) -> String:
+	if lv < 0: lv = relic_lv(i)
+	var v := relic_value(i, maxi(lv, 1))
+	var r: Dictionary = RELICS[i]
+	var shown := (str(int(roundf(v))) if is_equal_approx(v, roundf(v)) else str(snappedf(v, 0.01))) if r.kind == "mult" else str(int(round(v))) if r.kind == "flat" else str(int(round(v * 100)))
+	return r.desc % shown
+## Where a relic comes from, e.g. "시련의 탑 10층 돌파".
+func relic_from(i: int) -> String:
+	var f: String = RELICS[i].from
+	if i == 5: return f % int(tune("relicTowerFloor"))
+	if i == 7: return f % int(tune("relicAbyssFloor"))
+	if i == 8: return f % int(tune("relicTowerFloor2"))
+	return f
+## The multiplier a relic gives (1.0 if not owned). For "pct" relics, 1 + value.
 func relic_mult(i: int) -> float:
 	if not has_relic(i): return 1.0
-	return tune(RELICS[i].k) if i == 4 else 1.0 + tune(RELICS[i].k)
+	return relic_value(i) if RELICS[i].kind == "mult" else 1.0 + relic_value(i)
+func relic_cost(i: int) -> int: return int(tune("relicUpCost")) * relic_lv(i)
+func relic_can_up(i: int) -> bool: return has_relic(i) and relic_lv(i) < int(tune("relicMaxLv")) and state.shards >= relic_cost(i)
+func any_relic_up() -> bool:
+	for i in RELICS.size():
+		if relic_can_up(i): return true
+	return false
+## Spends shards to raise a relic one level; announces a set that levels up with it.
+func upgrade_relic(i: int) -> void:
+	if not relic_can_up(i):
+		sfx("deny")
+		return
+	var sets_before := []
+	for k in RELIC_SETS.size(): sets_before.append(set_lv(k))
+	state.shards -= relic_cost(i)
+	state.relicLv[str(i)] = relic_lv(i) + 1
+	sfx("upgrade")
+	toast("%s Lv%d · %s" % [RELICS[i].name, relic_lv(i), relic_desc(i)], C_TRIM_HI)
+	for k in RELIC_SETS.size():
+		if set_lv(k) > sets_before[k]:
+			popup("세트 강화: " + RELIC_SETS[k].name, ["세트 Lv%d · %s" % [set_lv(k), set_desc(k)]], C_TRIM_HI)
+## A set's level: the lowest level among its relics (0 until all are owned).
+func set_lv(k: int) -> int:
+	var m := 999
+	for i in RELIC_SETS[k].of: m = mini(m, relic_lv(i))
+	return m
+func set_desc(k: int, lv: int = -1) -> String:
+	if lv < 0: lv = set_lv(k)
+	return RELIC_SETS[k].desc % int(round(tune(RELIC_SETS[k].k) * maxi(lv, 1) * 100))
+## The summed bonus of every active set of a kind ("damage", "boss" or "gold"), e.g. 0.3 for +30%.
+func set_bonus(kind: String) -> float:
+	var t := 0.0
+	for k in RELIC_SETS.size():
+		if RELIC_SETS[k].kind == kind: t += tune(RELIC_SETS[k].k) * set_lv(k)
+	return t
 
 func party_mult() -> float:
-	return relic_mult(1) * relic_mult(4) * (1.0 + pet_bonus("p_salamander")) * (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
+	return relic_mult(1) * relic_mult(4) * (1.0 + set_bonus("damage")) * (1.0 + pet_bonus("p_salamander")) * (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
 		* pow(tune("rankBonus"), state.rank) * (1.0 + fire_bonus()) \
 		* ((1.0 + tune("sanctBoost") * skill_k("sanct")) if state.buffs.sanct > 0 else 1.0)
 
 func gold_mult() -> float:
-	return relic_mult(0) * (1.0 + pet_bonus("p_sheep")) * (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
+	return relic_mult(0) * relic_mult(6) * (1.0 + set_bonus("gold")) * (1.0 + pet_bonus("p_sheep")) * (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
 
 func milestone_mult(lv: int) -> float:
 	var m := 1.0
@@ -316,7 +384,7 @@ func total_dps() -> float:
 func tap_damage() -> float:
 	var lv: int = state.lv.knight
 	var base := (tune("tapBase") + lv * tune("tapPerLevel")) * milestone_mult(lv) * star_mult("knight") * party_mult() + total_dps() * tune("tapDpsShare")
-	base *= relic_mult(2) * (1.0 + pet_bonus("p_squirrel"))
+	base *= relic_mult(2) * relic_mult(8) * (1.0 + pet_bonus("p_squirrel"))
 	return base * 3.0 * skill_k("cry") if state.buffs.cry > 0 else base
 
 func kill_gold(s: int, boss: bool) -> float:
@@ -392,7 +460,7 @@ func pet_desc(i: int, lv: int = -1) -> String:
 	var p: Dictionary = PETS[i]
 	var v := tune(p.k) * (pet_lv(p.id) if lv < 0 else lv)
 	return p.desc % (int(v) if p.id == "p_ghost" else int(round(v * 100)))
-func crit_chance() -> float: return tune("critChance") + pet_bonus("p_fox")
+func crit_chance() -> float: return tune("critChance") + pet_bonus("p_fox") + relic_value(7)
 
 ## Hatches an egg: a pet not owned yet if any is left, else a level for a random owned one (max petMaxLv).
 func hatch() -> void:
@@ -506,10 +574,13 @@ func spawn_enemy(instant: bool) -> void:
 		hp = enemy_hp(s, boss)
 		if boss:
 			if not is_abyss(s): story("boss%d" % chapter_of(s))
-			state.bossT = tune("bossTime") + frost_bonus() + pet_bonus("p_ghost")
+			state.bossT = boss_time()
 			toast("보스 출현: %s" % kind.name, C_THREAT)
 			sfx("boss")
 	state.enemy = {"kind": kind, "boss": boss, "hp": hp, "max": hp, "x": 0.0 if instant else 1.0, "flash": 0.0, "dead": 0.0, "lunge": 0.0, "kb": 0.0}
+
+## Seconds to beat a road boss: the base, the frost spirit, the ghost pet and the hourglass relic.
+func boss_time() -> float: return tune("bossTime") + frost_bonus() + pet_bonus("p_ghost") + relic_value(5)
 
 func targetable() -> bool:
 	var e = state.enemy
@@ -519,7 +590,7 @@ func targetable() -> bool:
 func damage(n: float, crit: bool, color: Color, at_x: float) -> void:
 	if not targetable(): return
 	var e: Dictionary = state.enemy
-	if e.boss: n *= relic_mult(3)
+	if e.boss: n *= relic_mult(3) * (1.0 + set_bonus("boss"))
 	e.hp -= n
 	e.flash = 0.08
 	e.kb = maxf(float(e.get("kb", 0.0)), tune("knockbackCrit") if crit else tune("knockback"))
@@ -553,10 +624,12 @@ func kill_enemy(at_x: float) -> void:
 	roll_drop(e.boss)
 	if e.boss:
 		var souls := int(tune("bossSouls")) + boss_index(state.stage)
+		var shards := boss_shards(state.stage)
 		state.souls += souls
+		state.shards += shards
 		state.scrolls += 1
 		state.keys = mini(int(tune("keysMax")), state.keys + 1)
-		toast("%s 처치! 영혼석 +%d · 두루마리 +1 · 열쇠 +1" % [e.kind.name, souls], C_TORCH_HI)
+		toast("%s 처치! 영혼석 +%d · 유물 조각 +%d · 열쇠 +1" % [e.kind.name, souls, shards], C_TORCH_HI)
 		if state.stage >= tune("goalStage") and not state.beatGoal:
 			state.beatGoal = true
 			results_pending = 1.2
@@ -569,17 +642,33 @@ func kill_enemy(at_x: float) -> void:
 			if state.farming: state.kills = 0
 			else: advance_stage()
 
-## The first fall of a chapter boss gives that chapter's relic and says where the road goes next.
+## Relic shards for a road boss: shardBoss, plus one per shardAbyssStep abyss floors.
+## Example: shardBoss 3, shardAbyssStep 10 -> chapter boss 3, abyss floor 20 boss 5.
+func boss_shards(s: int) -> int:
+	return int(tune("shardBoss")) + (abyss_floor(s) / int(tune("shardAbyssStep")) if is_abyss(s) else 0)
+
+## Gives relic i if not yet owned; true if it was new.
+func _grant_relic(i: int, lines: Array, title_prefix: String = "") -> bool:
+	if has_relic(i): return false
+	state.relics.append(i)
+	state.relicLv[str(i)] = 1
+	popup(title_prefix + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지)"] + lines, C_TRIM_HI)
+	sfx("rankup")
+	return true
+
+## The first fall of a chapter boss gives that chapter's relic and says where the road goes next;
+## the abyss boss on relicAbyssFloor gives the abyss eye.
 func _win_relic(stage: int) -> void:
-	if is_abyss(stage) or not is_boss_stage(stage): return
+	if not is_boss_stage(stage): return
+	if is_abyss(stage):
+		if abyss_floor(stage) >= int(tune("relicAbyssFloor")): _grant_relic(7, ["세트: " + RELIC_SETS[1].name])
+		return
 	var i := chapter_of(stage) - 1
 	if has_relic(i): return
-	state.relics.append(i)
 	state.eggs += 1
 	story("down%d" % (i + 1))
 	var next := "심연이 열렸다 · 심연 1층으로" if is_abyss(state.stage) else "챕터 %d · %s 시작" % [chapter_of(state.stage), ZONE_NAMES[zone_index(state.stage)]]
-	popup(("마왕 토벌! " if i == RELICS.size() - 1 else "") + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지) · 펫 알 +1", next], C_TRIM_HI)
-	sfx("rankup")
+	_grant_relic(i, ["펫 알 +1", next], "마왕 토벌! " if i == 4 else "")
 
 func advance_stage() -> void:
 	state.stage += 1
@@ -679,10 +768,12 @@ func wday_reward() -> Dictionary:
 	var b: int = state.bestStage
 	var pool: Dictionary = {"gold": kill_gold(b, true) * tune("wdayGold"), "stones": tune("wdayStones") * (1 + b / 10), "souls": tune("wdaySouls") + b / 10}
 	var res: String = WDAY[weekday()].res
-	if res == "all": return {"gold": pool.gold * 0.5, "stones": pool.stones * 0.5, "souls": pool.souls * 0.5}
-	return {res: pool[res]}
+	if res == "all": return {"gold": pool.gold * 0.5, "stones": pool.stones * 0.5, "souls": pool.souls * 0.5, "shards": tune("shardWday")}
+	var r := {res: pool[res]}
+	r.shards = tune("shardWday")
+	return r
 func tower_hp(f: int) -> float: return stage_hp(tune("towerStage") + f * tune("towerStep")) * tune("towerHpMult")
-func tower_reward(f: int) -> Dictionary: return {"souls": tune("towerSouls") + f / 5, "stones": tune("towerStones") * f}
+func tower_reward(f: int) -> Dictionary: return {"souls": tune("towerSouls") + f / 5, "stones": tune("towerStones") * f, "shards": tune("shardTower") * (1 + f / 10)}
 
 ## Starts a timed boss fight away from the road (weekday dungeon or tower); the road resumes after.
 func _enter_mode(mode: String, time: float, title: String, lines: Array, color: Color) -> void:
@@ -707,9 +798,11 @@ func win_wday() -> void:
 	var got := grant(wday_reward())
 	state.eggs += 1
 	got += " · 펫 알 +1"
+	state.wdayWins += 1
 	leave_mode(true)
 	count("dungeons")
 	popup("보물 획득!", [got], C_GOLD)
+	_grant_relic(6, ["세트: " + RELIC_SETS[2].name])
 
 func enter_tower() -> void:
 	if state.mode != "stage":
@@ -722,6 +815,8 @@ func win_tower() -> void:
 	state.tower += 1
 	leave_mode(true)
 	popup("시련의 탑 돌파! 다음은 %d층" % state.tower, [got], C_GEM)
+	if state.tower > int(tune("relicTowerFloor")): _grant_relic(5, ["세트: " + RELIC_SETS[2].name])
+	if state.tower > int(tune("relicTowerFloor2")): _grant_relic(8, ["세트: " + RELIC_SETS[2].name])
 
 # ---- Promotion: a duel with the order's examiner -------------------------------------------
 
@@ -1142,6 +1237,8 @@ func _fix_numbers() -> void:
 		state.drop.r = int(state.drop.r); state.drop.pct = int(state.drop.pct); state.drop.plus = int(state.drop.plus)
 	state.attend.idx = int(state.attend.idx)
 	state.relics = state.relics.map(func(v): return int(v))
+	for k in state.relicLv: state.relicLv[k] = int(state.relicLv[k])
+	state.shards = int(state.shards); state.relicSel = int(state.relicSel); state.wdayWins = int(state.wdayWins)
 	for k in state.exped: state.exped[k] = float(state.exped[k])
 	for k in state.pets: state.pets[k] = int(state.pets[k])
 	state.eggs = int(state.eggs)

@@ -79,6 +79,8 @@ const FADE_OUT := 0.6
 var fade := {}
 var last_zone := -1
 var pop := {}
+## Popups waiting their turn (one shows at a time).
+var pop_q: Array = []
 var players: Array[AudioStreamPlayer] = []
 var sounds := {}
 var buttons_cache: Array = []
@@ -90,7 +92,10 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	get_tree().set_quit_on_go_back(false)
 	Game.toasted.connect(func(m, c): toast = {"msg": m, "color": c, "t": 2.2})
-	Game.popped.connect(func(t, l, c): pop = {"title": t, "lines": l, "color": c, "t": 3.2})
+	Game.popped.connect(func(t, l, c):
+		var p := {"title": t, "lines": l, "color": c, "t": 3.2}
+		if pop.is_empty(): pop = p
+		else: pop_q.append(p))
 	Game.sound.connect(_play)
 	Game.results_reached.connect(func(): scene = "results")
 	_build_sounds()
@@ -123,7 +128,7 @@ func _update(dt: float) -> void:
 		if toast.t <= 0: toast = {}
 	if pop.has("t"):
 		pop.t -= dt
-		if pop.t <= 0: pop = {}
+		if pop.t <= 0: pop = pop_q.pop_front() if not pop_q.is_empty() else {}
 	for f in tap_fx: f.t += dt
 	tap_fx = tap_fx.filter(func(f): return f.t < 0.25)
 	if comic.has("t"): comic.t += dt
@@ -245,6 +250,8 @@ func _press(id: String) -> void:
 		"tower": Game.enter_tower()
 		"av": s.advView = v
 		"hatch": Game.hatch()
+		"rl": s.relicSel = int(v)
+		"rlup": Game.upgrade_relic(s.relicSel)
 		"pet": Game.set_pet(v)
 		"ex": Game.claim_exped(v) if Game.exped_left(v) == 0.0 else Game.start_exped(v)
 		"trial": Game.start_trial()
@@ -309,11 +316,14 @@ func buttons() -> Array:
 				b.append({"id": "store", "x": W - 80, "y": P + 104, "w": 68, "h": 38})
 			for i in 2: b.append({"id": "merge:" + ["weapon", "armor"][i], "x": W - 122, "y": P + 162 + i * 30, "w": 110, "h": 28})
 		"adv":
-			var views := [["dungeon", "던전 · 탑"], ["exped", "원정"], ["pet", "펫"], ["rank", "승급 · 정령"]]
-			for i in 4: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 87, "y": P + 6, "w": 83, "h": 24})
+			var views := [["dungeon", "던전·탑"], ["exped", "원정"], ["pet", "펫"], ["relic", "유물"], ["rank", "승급·정령"]]
+			for i in 5: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 69, "y": P + 6, "w": 65, "h": 24})
 			if s.get("advView", "dungeon") == "pet":
 				b.append({"id": "hatch", "x": W - 96, "y": P + 40, "w": 86, "h": 36})
 				for i in Game.PETS.size(): b.append({"id": "pet:" + Game.PETS[i].id, "x": 8 + (i % 2) * 174, "y": P + 82 + (i / 2) * 48, "w": 170, "h": 44})
+			elif s.get("advView", "dungeon") == "relic":
+				for i in Game.RELICS.size(): b.append({"id": "rl:%d" % i, "x": 8 + (i % 3) * 44, "y": P + 36 + (i / 3) * 44, "w": 42, "h": 42})
+				b.append({"id": "rlup", "x": W - 110, "y": P + 128, "w": 100, "h": 38})
 			elif s.get("advView", "dungeon") == "exped":
 				for i in Game.EXPEDS.size(): b.append({"id": "ex:" + Game.EXPEDS[i].id, "x": W - 96, "y": P + 39 + i * 47, "w": 86, "h": 38})
 			elif s.get("advView", "dungeon") == "dungeon":
@@ -351,7 +361,7 @@ const SFX := {
 	"kill": [520, 0.12, "triangle", 0.2], "kill_boss": [220, 0.3, "triangle", 0.25], "boss": [110, 0.5, "saw", 0.25],
 	"fail": [90, 0.5, "saw", 0.25], "deny": [140, 0.08, "square", 0.1], "click": [400, 0.04, "square", 0.08],
 	"buy": [660, 0.07, "square", 0.12], "join": [392, 0.3, "triangle", 0.25], "milestone": [784, 0.25, "triangle", 0.2],
-	"drop": [880, 0.15, "square", 0.12], "equip": [700, 0.15, "triangle", 0.2], "enhance": [1046, 0.12, "triangle", 0.2],
+	"drop": [880, 0.15, "square", 0.12], "equip": [700, 0.15, "triangle", 0.2], "enhance": [1046, 0.12, "triangle", 0.2], "upgrade": [1046, 0.12, "triangle", 0.2],
 	"merge": [990, 0.2, "triangle", 0.2], "evolve": [880, 0.4, "triangle", 0.2], "reward": [1046, 0.25, "triangle", 0.2],
 	"dungeon": [98, 0.6, "saw", 0.2], "trial": [196, 0.5, "square", 0.15], "rankup": [784, 0.5, "triangle", 0.2],
 	"loot": [440, 0.2, "triangle", 0.25], "rebirth": [392, 0.8, "triangle", 0.2],
@@ -1049,7 +1059,7 @@ func _draw_strip() -> void:
 	px.rect(0, FIELD_B + 2, W, 1, PAL.black)
 	var e = s.enemy
 	if s.mode == "stage" and e != null and e.boss and e.dead == 0:
-		var total := Game.tune("bossTime") + Game.frost_bonus() + Game.pet_bonus("p_ghost")
+		var total := Game.boss_time()
 		bar(8, FIELD_B + 6, W - 16, 6, s.bossT / total, Color("ff4a4a") if s.bossT / total < 0.3 else PAL.threat, Color("2a1010"))
 	elif s.mode == "stage":
 		var n := int(Game.tune("killsPerStage"))
@@ -1103,7 +1113,7 @@ func _tab_alert(tab: String) -> bool:
 			for h in Game.HEROES:
 				if s.lv[h.id] > 0 and Game.can_evolve(h.id): return true
 			return false
-		"adv": return Game.exped_ready() or s.eggs > 0 or s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
+		"adv": return Game.exped_ready() or s.eggs > 0 or Game.any_relic_up() or s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
 		"quest": return Game.quest_alert()
 	return false
 
@@ -1224,6 +1234,7 @@ func _draw_adventure() -> void:
 	if view == "dungeon": _draw_dungeons(P + 36)
 	elif view == "exped": _draw_expeds(P + 36)
 	elif view == "pet": _draw_pets(P + 36)
+	elif view == "relic": _draw_relics(P + 36)
 	else: _draw_rank(P + 36)
 
 ## Pets: hatch eggs, every pet adds its bonus per level, tap one to have it follow the party.
@@ -1245,6 +1256,50 @@ func _draw_pets(y: float) -> void:
 		px.text((p.name + " Lv%d" % lv) if lv > 0 else "???", b.x + 50, b.y + 13, 11, PAL.ink if lv > 0 else PAL.dim, "left")
 		if lv > 0: px.text(Game.pet_desc(i) + (" · 동행" if on else ""), b.x + 50, b.y + 30, 11, PAL.trim_hi if on else PAL.gem, "left", false)
 		else: px.text("알에서 태어난다", b.x + 50, b.y + 30, 11, PAL.dim, "left", false)
+
+## Relics: a 3x3 grid (tap one), its effect now and next, the upgrade, and the three sets below.
+func _draw_relics(y: float) -> void:
+	var s := Game.state
+	var sel: int = clampi(s.relicSel, 0, Game.RELICS.size() - 1)
+	for i in Game.RELICS.size():
+		var b := _btn("rl:%d" % i)
+		var lv := Game.relic_lv(i)
+		var on := i == sel
+		card(b.x, b.y, b.w, b.h, PAL.trim_hi if on else (PAL.trim if lv > 0 else Color("b8a888")), Color("fff1c8") if on else PAL.leather_hi)
+		px.icon_tex("relic_%d" % i, b.x + 5, b.y + 4, lv == 0)
+		if lv > 0: px.text_outlined(str(lv), b.x + b.w - 5, b.y + b.h - 7, 11, Color("ffe9a6") if lv < int(Game.tune("relicMaxLv")) else PAL_DARK.good, "right")
+	# detail of the selected relic
+	var dx := 142.0
+	var r: Dictionary = Game.RELICS[sel]
+	var lv := Game.relic_lv(sel)
+	var top := int(Game.tune("relicMaxLv"))
+	card(dx, y, W - dx - 8, 130, PAL.trim, Color("fff3d0"))
+	px.text(r.name if lv > 0 else "??? (" + r.name + ")", dx + 8, y + 12, 11, PAL.ink if lv > 0 else PAL.dim, "left")
+	px.text("Lv%d / %d" % [lv, top] if lv > 0 else "미획득", W - 16, y + 12, 11, PAL.trim_hi if lv > 0 else PAL.dim, "right")
+	if lv > 0:
+		px.text("지금 " + Game.relic_desc(sel), dx + 8, y + 30, 11, PAL.gem, "left", false)
+		px.text(("다음 " + Game.relic_desc(sel, lv + 1)) if lv < top else "최대 레벨", dx + 8, y + 46, 11, PAL.good if lv < top else PAL.muted, "left", false)
+	else:
+		px.text("효과 " + Game.relic_desc(sel, 1), dx + 8, y + 30, 11, PAL.muted, "left", false)
+	px.text("얻는 곳: " + Game.relic_from(sel), dx + 8, y + 62, 11, PAL.muted, "left", false)
+	px.icon_tex("relic_shard", dx + 6, y + 94)
+	px.text("유물 조각 %d" % s.shards, dx + 40, y + 102, 11, PAL.ink, "left")
+	var ub := _btn("rlup")
+	if lv == 0: button(ub, "잠김", "", false, false)
+	elif lv >= top: button(ub, "최대", "", false, false)
+	else:
+		var ok := Game.relic_can_up(sel)
+		button(ub, "강화 %d" % Game.relic_cost(sel), "", ok, ok)
+	# sets
+	for k in Game.RELIC_SETS.size():
+		var st: Dictionary = Game.RELIC_SETS[k]
+		var sy := y + 134 + k * 18
+		var slv := Game.set_lv(k)
+		card(8, sy, W - 16, 16, PAL.trim if slv > 0 else Color("b8a888"), Color("fff1c8") if slv > 0 else PAL.leather_hi)
+		var have := 0
+		for i in st.of: have += 1 if Game.has_relic(i) else 0
+		px.text(st.name, 14, sy + 8, 11, PAL.ink if slv > 0 else PAL.muted, "left")
+		px.text(("세트 Lv%d · " % slv + Game.set_desc(k)) if slv > 0 else "%d/3 · %s" % [have, Game.set_desc(k, 1)], W - 14, sy + 8, 11, PAL.gem if slv > 0 else PAL.dim, "right", false)
 
 ## Expeditions: four places opened by chapter progress, two at a time, real hours, a bonus hero.
 func _draw_expeds(y: float) -> void:
