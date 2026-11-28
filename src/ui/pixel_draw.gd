@@ -12,8 +12,9 @@ const SPRITE_DIR := "res://assets/sprites/"
 const PARTY_2X: Array[String] = []
 const UI_DIR := "res://assets/ui/"
 ## Nine-slice borders in source pixels (x, y) for each PixelLab UI part.
-const SLICE := {"ui_panel": Vector2i(14, 14), "ui_card": Vector2i(6, 6), "ui_btn": Vector2i(7, 6), "ui_btn_hot": Vector2i(7, 6),
-	"ui_btn_off": Vector2i(7, 6), "ui_tab": Vector2i(8, 8), "ui_ribbon": Vector2i(24, 0)}
+## Must match tools/charmaker/ui_parts.py, which draws these parts.
+const SLICE := {"ui_panel": Vector2i(8, 8), "ui_card": Vector2i(5, 5), "ui_btn": Vector2i(6, 6), "ui_btn_hot": Vector2i(6, 6),
+	"ui_btn_off": Vector2i(6, 6), "ui_tab": Vector2i(6, 6), "ui_ribbon": Vector2i(12, 0)}
 
 var ci: CanvasItem
 var font: FontFile

@@ -15,7 +15,31 @@ const ZONES := [
 		"ground": "2e2422", "ground_hi": "463632", "ground_dk": "1c1414", "grass": "3a2a1e", "castle": 0.85, "castle_c": "1a0c0c", "night": 0.8, "mote": "ff6e28cc", "mote2": "ffbe5acc", "lava": true},
 	{"sky": ["0c0614", "120818", "180a1e", "1e0c24", "260e2a", "2e1030", "381236", "44143a", "52163c"], "far": "1e0e26", "hill": "160a1e", "hill2": "100616",
 		"ground": "2a2230", "ground_hi": "3e3446", "ground_dk": "18141e", "grass": "2a1a2e", "castle": 1.6, "castle_c": "0e0812", "night": 1.0, "mote": "c878ff99", "mote2": "ff5a7899", "bolts": true},
+	# the abyss under the demon castle: a starless void, violet glow, floating shards, no castle
+	{"sky": ["020106", "05030c", "080512", "0c0718", "100a20", "150c28", "1a0e30", "200f36", "28113e"], "far": "120a20", "hill": "0c0716", "hill2": "08050f",
+		"ground": "1c1628", "ground_hi": "34285a", "ground_dk": "0e0a16", "grass": "6a3cc8", "castle": 0.0, "castle_c": "000000", "night": 1.0, "mote": "a078ffcc", "mote2": "5ad2ffaa", "abyss": true},
 ]
+
+## Art names of the painted backdrops and props, one per zone (assets/sprites/bg_<name>.png,
+## prop_<name>_<0..2>.png). A zone without its backdrop falls back to the drawn shapes.
+const ZONE_ART := ["meadow", "forest", "village", "waste", "castle", "abyss"]
+const PROP_GAP := 118.0
+
+## The painted zone: the backdrop (an image and its mirror, 720 wide) drifting slowly, then
+## props passing at mid speed with their feet on the grass line. Example: _painted(px, tex, 0, 360, 40, 300, 1200.0)
+static func _painted(px: PixelDraw, bg: Texture2D, zi: int, w: int, top: int, gy: int, scroll: float) -> void:
+	var bw := bg.get_width()
+	var off := fposmod(floorf(scroll * 0.12), bw)
+	px.ci.draw_texture(bg, Vector2(-off, top))
+	if bw - off < w: px.ci.draw_texture(bg, Vector2(bw - off, top))
+	var moff := floorf(scroll * 0.6)
+	for k in range(-1, 5):
+		var i := floorf(moff / PROP_GAP) + k
+		if noise01(i + zi * 31) < 0.3: continue
+		var pr := px.texture("prop_%s_%d" % [ZONE_ART[zi], int(noise01(i * 7 + 3) * 3) % 3])
+		if pr == null: continue
+		var x := roundf(i * PROP_GAP - moff + noise01(i + 11) * 40.0)
+		px.ci.draw_texture(pr, Vector2(x, gy - 6 - pr.get_height()), Color(0.92, 0.92, 0.96))
 
 static func noise01(i: float) -> float:
 	var x := sin(i * 127.1 + 311.7) * 43758.5453
@@ -33,53 +57,60 @@ static func draw(px: PixelDraw, s: Dictionary, w: int, top: int, gy: int, field_
 	var Z: Dictionary = ZONES[zi]
 	var t: float = s.t
 	var scroll: float = s.scroll
-	var sky: Array = Z.sky
-	var bh := int(ceil(float(gy - top) / sky.size()))
-	for i in sky.size(): px.rect(0, top + i * bh, w, bh, _c(sky[i]))
-	match zi:
-		0:
-			px.disc(70, top + 52, 26, Color(1, 0.98, 0.82, 0.25)); px.disc(70, top + 52, 18, _c("fff4c0")); px.disc(66, top + 48, 12, _c("fffbe6"))
-			for i in 4:
-				var x := int(fposmod(noise01(i) * 500 - scroll * 0.04 - t * 4, 460)) - 60
-				var y := top + 30 + i * 22
-				px.rect(x, y, 50, 8, Color(1, 1, 1, 0.8)); px.rect(x + 8, y - 6, 26, 6, Color(1, 1, 1, 0.8)); px.rect(x + 4, y + 8, 40, 3, Color(0.9, 0.94, 0.97, 0.8))
-		1:
-			px.disc(290, top + 70, 22, Color(0.9, 1, 0.86, 0.15)); px.disc(290, top + 70, 14, _c("e8f0d0"))
-		2:
-			px.disc(300, top + 104, 22, Color(0.86, 0.82, 0.75, 0.07)); px.disc(300, top + 104, 16, _c("5d5a5e")); px.disc(296, top + 100, 11, _c("6c6a6c"))
-		3:
-			px.disc(250, top + 150, 40, Color(1, 0.35, 0.16, 0.2)); px.disc(250, top + 150, 30, _c("d8461c")); px.disc(246, top + 146, 22, _c("ee6a2a"))
-		4:
-			px.disc(80, top + 60, 20, Color(1, 0.24, 0.31, 0.15)); px.disc(80, top + 60, 14, _c("9a1a30")); px.disc(77, top + 57, 9, _c("c02a40"))
-	# far hills and the demon castle growing on the horizon
-	var moff := floorf(scroll * 0.06)
-	for x in range(0, w, 2):
-		var u := (x + moff) / 24.0
-		var i := floorf(u)
-		var f := u - i
-		var h := 46.0 + (noise01(i) * (1 - f) + noise01(i + 1) * f) * 46.0
-		px.rect(x, roundf(gy - 26 - h), 2, roundf(h + 26), _c(Z.far))
-	_castle(px, 230 if zi == 4 else 270, gy - 52, Z.castle, _c(Z.castle_c), zi >= 2)
-	var hoff := floorf(scroll * 0.18)
-	for x in range(0, w, 2):
-		var h := 30.0 + sin((x + hoff) / 38.0) * 12.0 + sin((x + hoff) / 15.0) * 4.0
-		px.rect(x, roundf(gy - h), 2, roundf(h), _c(Z.hill))
-	var off := floorf(scroll * 0.5)
-	for k in range(-1, 6):
-		var i := floorf(off / 70.0) + k
-		var x := roundf(i * 70 - off + noise01(i + 9) * 30)
-		_middle(px, zi, Z, x, i, gy, t)
-	if zi == 4 and int(t * 0.7) % 4 == 0 and fmod(t * 0.7, 1.0) < 0.08:
-		px.rect(0, top, w, gy - top, Color(0.85, 0.75, 1, 0.25))
-		var x := 200.0 + noise01(floorf(t)) * 100.0
-		var y := float(top)
-		while y < gy - 120:
-			var nx := x + (noise01(y + x) - 0.5) * 24.0
-			px.line(x, y, nx, y + 14, 2, _c("f0e0ff"))
-			x = nx
-			y += 14
-	if Z.night > 0:
-		var fog := Color(0.63, 0.31, 0.24) if zi == 3 else (Color(0.55, 0.35, 0.7) if zi == 4 else Color(0.47, 0.47, 0.55))
+	var bg := px.texture("bg_" + ZONE_ART[zi])
+	if bg != null: _painted(px, bg, zi, w, top, gy, scroll)
+	else:
+		var sky: Array = Z.sky
+		var bh := int(ceil(float(gy - top) / sky.size()))
+		for i in sky.size(): px.rect(0, top + i * bh, w, bh, _c(sky[i]))
+		match zi:
+			0:
+				px.disc(70, top + 52, 26, Color(1, 0.98, 0.82, 0.25)); px.disc(70, top + 52, 18, _c("fff4c0")); px.disc(66, top + 48, 12, _c("fffbe6"))
+				for i in 4:
+					var x := int(fposmod(noise01(i) * 500 - scroll * 0.04 - t * 4, 460)) - 60
+					var y := top + 30 + i * 22
+					px.rect(x, y, 50, 8, Color(1, 1, 1, 0.8)); px.rect(x + 8, y - 6, 26, 6, Color(1, 1, 1, 0.8)); px.rect(x + 4, y + 8, 40, 3, Color(0.9, 0.94, 0.97, 0.8))
+			1:
+				px.disc(290, top + 70, 22, Color(0.9, 1, 0.86, 0.15)); px.disc(290, top + 70, 14, _c("e8f0d0"))
+			2:
+				px.disc(300, top + 104, 22, Color(0.86, 0.82, 0.75, 0.07)); px.disc(300, top + 104, 16, _c("5d5a5e")); px.disc(296, top + 100, 11, _c("6c6a6c"))
+			3:
+				px.disc(250, top + 150, 40, Color(1, 0.35, 0.16, 0.2)); px.disc(250, top + 150, 30, _c("d8461c")); px.disc(246, top + 146, 22, _c("ee6a2a"))
+			4:
+				px.disc(80, top + 60, 20, Color(1, 0.24, 0.31, 0.15)); px.disc(80, top + 60, 14, _c("9a1a30")); px.disc(77, top + 57, 9, _c("c02a40"))
+			5:
+				var pulse := 0.5 + 0.5 * sin(t * 1.3)
+				px.disc(180, top + 70, 46, Color(0.45, 0.2, 0.9, 0.08 + pulse * 0.05)); px.disc(180, top + 70, 30, Color(0.55, 0.3, 1.0, 0.12))
+				px.disc(180, top + 70, 16, _c("1a0a30")); px.disc(180, top + 70, 7, _c("8a5aff"))
+		# far hills and the demon castle growing on the horizon
+		var moff := floorf(scroll * 0.06)
+		for x in range(0, w, 2):
+			var u := (x + moff) / 24.0
+			var i := floorf(u)
+			var f := u - i
+			var h := 46.0 + (noise01(i) * (1 - f) + noise01(i + 1) * f) * 46.0
+			px.rect(x, roundf(gy - 26 - h), 2, roundf(h + 26), _c(Z.far))
+		if Z.castle > 0: _castle(px, 230 if zi == 4 else 270, gy - 52, Z.castle, _c(Z.castle_c), zi >= 2)
+		var hoff := floorf(scroll * 0.18)
+		for x in range(0, w, 2):
+			var h := 30.0 + sin((x + hoff) / 38.0) * 12.0 + sin((x + hoff) / 15.0) * 4.0
+			px.rect(x, roundf(gy - h), 2, roundf(h), _c(Z.hill))
+		var off := floorf(scroll * 0.5)
+		for k in range(-1, 6):
+			var i := floorf(off / 70.0) + k
+			var x := roundf(i * 70 - off + noise01(i + 9) * 30)
+			_middle(px, zi, Z, x, i, gy, t)
+		if zi == 4 and int(t * 0.7) % 4 == 0 and fmod(t * 0.7, 1.0) < 0.08:
+			px.rect(0, top, w, gy - top, Color(0.85, 0.75, 1, 0.25))
+			var x := 200.0 + noise01(floorf(t)) * 100.0
+			var y := float(top)
+			while y < gy - 120:
+				var nx := x + (noise01(y + x) - 0.5) * 24.0
+				px.line(x, y, nx, y + 14, 2, _c("f0e0ff"))
+				x = nx
+				y += 14
+	if Z.night > 0 and bg == null:
+		var fog := Color(0.63, 0.31, 0.24) if zi == 3 else (Color(0.55, 0.35, 0.7) if zi >= 4 else Color(0.47, 0.47, 0.55))
 		fog.a = 0.08 + Z.night * 0.04
 		px.rect(0, gy - 30, w, 14, fog)
 		px.rect(0, gy - 18, w, 8, fog)
@@ -128,6 +159,13 @@ static func _middle(px: PixelDraw, zi: int, Z: Dictionary, x: float, i: float, g
 			var ww := 14.0 + noise01(i + 5) * 10.0
 			px.ci.draw_colored_polygon(PackedVector2Array([Vector2(roundf(x - ww * 0.1), gy - h), Vector2(roundf(x + ww * 0.3), gy - h), Vector2(roundf(x + ww * 0.6), gy), Vector2(roundf(x - ww / 2), gy)]), _c(Z.hill2))
 			px.line(x, gy - h * 0.6, x + 3, gy - 4, 1, _c("ff7a2a"))
+		5:
+			var h := 24.0 + noise01(i + 3) * 46.0
+			var bob := sin(t * 1.5 + i) * 3.0
+			var cx := roundf(x + 10)
+			var cy := roundf(gy - 40 - h * 0.5 + bob)
+			px.ci.draw_colored_polygon(PackedVector2Array([Vector2(cx, cy - h * 0.5), Vector2(cx + 7, cy), Vector2(cx, cy + h * 0.5), Vector2(cx - 7, cy)]), _c("1a1030"))
+			px.line(cx, cy - h * 0.5 + 2, cx, cy + h * 0.5 - 2, 1, _c("8a5aff"))
 		_:
 			px.rect(x - 30, gy - 70, 70, 70, _c("1a1020"))
 			for c in range(-30, 40, 10): px.rect(x + c, gy - 78, 6, 8, _c("1a1020"))

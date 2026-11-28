@@ -45,13 +45,33 @@ func _run() -> void:
 	for tab in ([] if OS.get_cmdline_user_args().size() > 1 else ["skill", "gear", "adv", "quest", "rebirth"]):
 		game.state.tab = tab
 		await _shot(tab)
+	game.state.tab = "adv"; game.state.advView = "rank"
+	await _shot("adv-rank")
+	game.state.advView = "dungeon"
+	game.enter_tower()
+	await _wait(60)
+	await _shot("tower")
+	game.leave_mode(false)
 	game.state.tab = "party"
-	for z in [[14, "village"], [8, "forest"], [20, "waste"], [26, "castle"]]:
+	for z in [[5, "meadow"], [15, "forest"], [25, "village"], [35, "waste"], [45, "castle"], [55, "abyss"]]:
 		game.state.stage = z[0]; game.state.bestStage = z[0]
 		for k in 10:
 			await _wait(1)
 			print("  frame %d mem MB %d" % [k, OS.get_static_memory_usage() / 1048576])
 		await _shot("zone-" + z[1])
+	game.state.stage = 23; game.state.bestStage = 23; game.state.relics = [0, 1]
+	main.scene = "map"
+	await _shot("map")
+	main.scene = "play"
+	game.state.autoSkill = false
+	for h in ["knight", "archer", "cleric", "pyro"]:
+		game.state.lv[h] = max(1, game.state.lv[h]); game.state.ult[h] = 1.0
+	await _wait(20)
+	await _shot("ult-ready")
+	game.fire_ult("cleric", main.enemy_x())
+	await _wait(24)
+	await _shot("ult-cutin")
+	game.state.autoSkill = true
 	game.state.keys = 1
 	game.enter_dungeon()
 	await _wait(90)

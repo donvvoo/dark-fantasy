@@ -27,3 +27,11 @@ Every other `<name>_<walk|attack>_<i>.png` here was made with the PixelLab API v
 `animate-with-text-v3` (2026-11-24), taking the matching sprite in `assets/sprites/`
 (itself an original PixelLab Pro Flash design) as the first frame. Frame 0 repeats
 the source pose; walk cycles loop frames 1-8, attacks play 0-8 once.
+
+## Backgrounds (assets/sprites/bg_*.png, prop_*.png), 2026-11-27
+
+Six zone backdrops made with PixelLab v2 create-image-pixflux (360x260, lineless, side view),
+each saved as the image followed by its mirror (720 wide) so it scrolls without a seam; the
+abyss backdrop's corner had a few stray letter-like pixels painted over. Eighteen props (three
+per zone) made with create-image-pro-flash in the party's rendering style (style image, colour
+copying off), cropped to their contents. All original generations for this project.

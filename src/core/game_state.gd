@@ -40,12 +40,21 @@ const ENEMIES := [
 	{"id": "skeleton", "name": "해골 전사", "fly": false}, {"id": "ghoul", "name": "굶주린 구울", "fly": false},
 	{"id": "bat", "name": "흡혈 박쥐", "fly": true}, {"id": "cultist", "name": "뿔가면 광신도", "fly": false},
 ]
+## One boss per chapter, met at stage x-10; the last is the demon king at 5-10. In the abyss they return in turn.
 const BOSSES := [
 	{"id": "boss_rider", "name": "뼈의 기수", "fly": false}, {"id": "boss_priest", "name": "역병 사제", "fly": false},
-	{"id": "boss_lord", "name": "잿불의 군주", "fly": false},
+	{"id": "boss_warden", "name": "폐허의 간수", "fly": false}, {"id": "boss_wyrm", "name": "불꽃 비룡", "fly": false},
+	{"id": "boss_lord", "name": "마왕", "fly": false},
 ]
 const CRYPT := [{"id": "boss_warden", "name": "지하묘지 간수", "fly": false}, {"id": "boss_wyrm", "name": "뼈의 비룡", "fly": false}]
 const EXAMINER := {"id": "boss_examiner", "name": "기사단 시험관", "fly": false}
+## Weekday dungeons, indexed by weekday (0 = Sunday): what the day's treasure keeper drops.
+const WDAY := [
+	{"name": "보물 창고", "res": "all"}, {"name": "황금 동굴", "res": "gold"}, {"name": "강화석 광산", "res": "stones"},
+	{"name": "영혼의 제단", "res": "souls"}, {"name": "황금 동굴", "res": "gold"}, {"name": "강화석 광산", "res": "stones"},
+	{"name": "영혼의 제단", "res": "souls"},
+]
+const WDAY_BOSS := {"id": "boss_warden", "name": "보물 지기", "fly": false}
 const SKILLS := [
 	{"id": "slash", "name": "잿불 베기", "icon": "icon_slash", "cd": "slashCd", "unlock": "slashUnlock"},
 	{"id": "rain", "name": "화살비", "icon": "icon_rain", "cd": "rainCd", "unlock": "rainUnlock"},
@@ -69,8 +78,23 @@ const GEAR_NAMES := {
 	"armor": ["누더기 사슬갑옷", "순례자의 흉갑", "흑철 판금", "잿불 성갑"],
 }
 const MILESTONES := [25, 50, 100, 200, 400]
-const ZONE_KEYS := ["zoneForest", "zoneVillage", "zoneWaste", "zoneCastle"]
-const ZONE_NAMES := ["푸른 초원", "어둠의 숲", "무너진 마을", "잿빛 황야", "마왕성"]
+## Each hero's ultimate: the gauge fills as the hero attacks; full, it fires on a tap or by itself under AUTO.
+const ULTS := {
+	"knight": {"name": "천공 대검", "desc": "파티 피해 x%s 일격"},
+	"archer": {"name": "폭풍의 화살비", "desc": "화살 %d발이 쏟아진다"},
+	"cleric": {"name": "성광의 축복", "desc": "%d초 동안 모든 피해 증가"},
+	"pyro": {"name": "메테오", "desc": "파티 피해 x%s 폭발 + 화상"},
+}
+## One relic per chapter boss, won the first time it falls; kept through rebirth. `k` names the balance value.
+const RELICS := [
+	{"name": "초원의 깃털", "desc": "금화 +%d%%", "k": "relicGold"},
+	{"name": "숲의 정수", "desc": "모든 피해 +%d%%", "k": "relicDamage"},
+	{"name": "간수의 열쇠", "desc": "탭 피해 +%d%%", "k": "relicTap"},
+	{"name": "비룡의 심장", "desc": "보스 피해 +%d%%", "k": "relicBoss"},
+	{"name": "마왕의 왕관", "desc": "모든 피해 x%d", "k": "relicCrown"},
+]
+## Chapter names, one backdrop zone each; the last entry is the endless abyss past the demon king.
+const ZONE_NAMES := ["푸른 초원", "어둠의 숲", "무너진 마을", "불타는 황야", "마왕성", "심연"]
 const DAILY := [
 	{"id": "kills", "name": "몬스터 처치", "need": "dailyKills", "reward": {"stones": 30}},
 	{"id": "taps", "name": "직접 베기 (탭)", "need": "dailyTaps", "reward": {"scrolls": 3}},
@@ -91,7 +115,7 @@ const ACH := [
 ]
 const RES_NAMES := {"stones": "강화석", "scrolls": "두루마리", "souls": "영혼석", "keys": "열쇠", "gold": "금화"}
 ## Saved across rebirth.
-const KEEP := ["embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
+const KEEP := ["relics", "tower", "wdayTickets", "wdayDay", "embers", "rebirths", "gear", "stash", "stones", "scrolls", "souls", "keys", "keyT", "rank", "stars", "skillLv",
 	"slots", "spirit", "spiritLv", "floor", "bestStage", "beatGoal", "playTime", "autoSkill", "daily", "attend", "ach", "stats"]
 
 var balance: Dictionary = {}
@@ -132,6 +156,8 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"beatGoal": false, "playTime": 0.0, "saveT": 0.0, "dayT": 0.0, "away": null, "questView": "daily",
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
+		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
+		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
 	}
 	for k in KEEP:
 		if keep.has(k) and keep[k] != null:
@@ -157,6 +183,20 @@ func sfx(name: String) -> void:
 
 func is_boss_stage(s: int) -> bool: return s % int(tune("bossEvery")) == 0
 func boss_index(s: int) -> int: return int(s / int(tune("bossEvery"))) - 1
+## Stages are counted 1, 2, 3... inside; players see chapters: 1-1 to 5-10, then abyss floors.
+## Example: per = 10, chapters = 5 -> stage 23 is "3-3", stage 50 the demon king "5-10", stage 51 "심연 1층".
+func per_chapter() -> int: return int(tune("stagesPerChapter"))
+func last_story_stage() -> int: return per_chapter() * int(tune("chapters"))
+func is_abyss(s: int) -> bool: return s > last_story_stage()
+func chapter_of(s: int) -> int: return mini((s - 1) / per_chapter() + 1, int(tune("chapters")))
+func stage_in_chapter(s: int) -> int: return (s - 1) % per_chapter() + 1
+func abyss_floor(s: int) -> int: return s - last_story_stage()
+func stage_label(s: int) -> String:
+	return "심연 %d층" % abyss_floor(s) if is_abyss(s) else "%d-%d" % [chapter_of(s), stage_in_chapter(s)]
+## The boss guarding stage s: the chapter's own boss, or in the abyss each in turn.
+func boss_for(s: int) -> Dictionary:
+	if is_abyss(s): return BOSSES[(abyss_floor(s) / int(tune("bossEvery")) - 1) % BOSSES.size()]
+	return BOSSES[chapter_of(s) - 1]
 func stage_hp(s: float) -> float: return tune("hpBase") * pow(tune("hpGrowth"), s - 1.0)
 func enemy_hp(s: int, boss: bool) -> float:
 	return stage_hp(s) * (tune("bossHpMult") + tune("bossHpMultStep") * boss_index(s)) if boss else stage_hp(s)
@@ -183,13 +223,22 @@ func gear_pct(slot: String) -> int:
 
 func skill_k(id: String) -> float: return 1.0 + tune("skillLvStep") * (int(state.skillLv.get(id, 1)) - 1)
 
+func has_relic(i: int) -> bool: return state.relics.has(i)
+## A relic's effect as text, e.g. relic_desc(0) -> "금화 +30%".
+func relic_desc(i: int) -> String:
+	var v := tune(RELICS[i].k)
+	return RELICS[i].desc % (int(v) if i == 4 else int(round(v * 100)))
+func relic_mult(i: int) -> float:
+	if not has_relic(i): return 1.0
+	return tune(RELICS[i].k) if i == 4 else 1.0 + tune(RELICS[i].k)
+
 func party_mult() -> float:
-	return (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
+	return relic_mult(1) * relic_mult(4) * (1.0 + gear_pct("weapon") / 100.0) * ember_mult() * (1.0 + state.lv.cleric * tune("clericAura")) \
 		* pow(tune("rankBonus"), state.rank) * (1.0 + fire_bonus()) \
 		* ((1.0 + tune("sanctBoost") * skill_k("sanct")) if state.buffs.sanct > 0 else 1.0)
 
 func gold_mult() -> float:
-	return (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
+	return relic_mult(0) * (1.0 + gear_pct("armor") / 100.0) * ember_mult() * (1.0 + light_bonus()) * ((1.0 + skill_k("gold")) if state.buffs.gold > 0 else 1.0)
 
 func milestone_mult(lv: int) -> float:
 	var m := 1.0
@@ -219,6 +268,7 @@ func total_dps() -> float:
 func tap_damage() -> float:
 	var lv: int = state.lv.knight
 	var base := (tune("tapBase") + lv * tune("tapPerLevel")) * milestone_mult(lv) * star_mult("knight") * party_mult() + total_dps() * tune("tapDpsShare")
+	base *= relic_mult(2)
 	return base * 3.0 * skill_k("cry") if state.buffs.cry > 0 else base
 
 func kill_gold(s: int, boss: bool) -> float:
@@ -255,10 +305,7 @@ func skill_desc(id: String, k: float) -> String:
 		_: return "%d초 동안 금화 x%s" % [int(tune("goldTime")), fmt(1 + k)]
 
 func zone_index(stage: int) -> int:
-	var z := 0
-	for i in ZONE_KEYS.size():
-		if stage >= tune(ZONE_KEYS[i]): z = i + 1
-	return z
+	return ZONE_NAMES.size() - 1 if is_abyss(stage) else chapter_of(stage) - 1
 
 # ---- Numbers ------------------------------------------------------------------------------
 
@@ -298,10 +345,16 @@ func spawn_enemy(instant: bool) -> void:
 	elif state.mode == "trial":
 		kind = EXAMINER
 		hp = trial_hp(state.rank + 1)
+	elif state.mode == "wday":
+		kind = WDAY_BOSS
+		hp = wday_hp()
+	elif state.mode == "tower":
+		kind = BOSSES[(state.tower - 1) % BOSSES.size()]
+		hp = tower_hp(state.tower)
 	else:
 		var s: int = state.stage
 		boss = is_boss_stage(s) and not state.farming
-		kind = BOSSES[boss_index(s) % BOSSES.size()] if boss else ENEMIES[rng.randi_range(0, ENEMIES.size() - 1)]
+		kind = boss_for(s) if boss else ENEMIES[rng.randi_range(0, ENEMIES.size() - 1)]
 		hp = enemy_hp(s, boss)
 		if boss:
 			state.bossT = tune("bossTime") + frost_bonus()
@@ -317,6 +370,7 @@ func targetable() -> bool:
 func damage(n: float, crit: bool, color: Color, at_x: float) -> void:
 	if not targetable(): return
 	var e: Dictionary = state.enemy
+	if e.boss: n *= relic_mult(3)
 	e.hp -= n
 	e.flash = 0.08
 	state.floats.append({"txt": fmt(n), "x": at_x + rng.randf_range(-15, 15), "y": -(110.0 if e.boss else 62.0), "t": 0.0, "color": color, "big": crit})
@@ -331,6 +385,8 @@ func kill_enemy(at_x: float) -> void:
 	if e.boss: count("bossKills")
 	if state.mode == "dungeon": return kill_in_dungeon(at_x)
 	if state.mode == "trial": return win_trial()
+	if state.mode == "wday": return win_wday()
+	if state.mode == "tower": return win_tower()
 	var g := kill_gold(state.stage, e.boss)
 	state.gold += g
 	state.floats.append({"txt": "+" + fmt(g), "x": at_x, "y": -90.0, "t": 0.0, "color": C_GOLD, "big": false})
@@ -345,12 +401,24 @@ func kill_enemy(at_x: float) -> void:
 		if state.stage >= tune("goalStage") and not state.beatGoal:
 			state.beatGoal = true
 			results_pending = 1.2
+		var won: int = state.stage
 		advance_stage()
+		_win_relic(won)
 	else:
 		state.kills += 1
 		if state.kills >= tune("killsPerStage"):
 			if state.farming: state.kills = 0
 			else: advance_stage()
+
+## The first fall of a chapter boss gives that chapter's relic and says where the road goes next.
+func _win_relic(stage: int) -> void:
+	if is_abyss(stage) or not is_boss_stage(stage): return
+	var i := chapter_of(stage) - 1
+	if has_relic(i): return
+	state.relics.append(i)
+	var next := "심연이 열렸다 · 심연 1층으로" if is_abyss(state.stage) else "챕터 %d · %s 시작" % [chapter_of(state.stage), ZONE_NAMES[zone_index(state.stage)]]
+	popup(("마왕 토벌! " if i == RELICS.size() - 1 else "") + "유물: " + RELICS[i].name, [relic_desc(i) + " (환생해도 유지)", next], C_TRIM_HI)
+	sfx("rankup")
 
 func advance_stage() -> void:
 	state.stage += 1
@@ -367,7 +435,11 @@ func advance_stage() -> void:
 					break
 			popup("새 스킬 해금", [sk.name, skill_desc(sk.id, 1.0)])
 	if zone_index(state.stage) != zone_index(state.stage - 1):
-		popup("지역: " + ZONE_NAMES[zone_index(state.stage)], ["마왕성의 문 앞에 섰다" if zone_index(state.stage) == 4 else "마왕성이 조금 더 가까워졌다"], C_TRIM_HI)
+		var zi := zone_index(state.stage)
+		if is_abyss(state.stage):
+			popup("마왕 토벌!", ["마왕성 아래, 끝없는 심연이 열렸다", "심연 1층부터 계속 내려간다"], C_SOUL)
+		else:
+			popup("챕터 %d · %s" % [zi + 1, ZONE_NAMES[zi]], ["마왕성의 문 앞에 섰다" if zi == ZONE_NAMES.size() - 2 else "마왕성이 조금 더 가까워졌다"], C_TRIM_HI)
 	if state.bestStage == rank_req(state.rank + 1) and state.rank < RANKS.size() - 1:
 		toast("승급 시험을 볼 수 있다 (모험 탭)", C_TRIM_HI)
 
@@ -435,6 +507,58 @@ func leave_mode(won: bool) -> void:
 	if was == "dungeon":
 		popup("지하묘지 돌파! 다음은 B%d" % state.floor if won else "시간이 다 됐다",
 			["강화석 +%d · 두루마리 +%d" % [loot.stones, loot.scrolls]], C_GOOD if won else C_MUTED)
+
+# ---- Weekday dungeon and the tower of trials ----------------------------------------------
+
+func weekday() -> int: return int(Time.get_datetime_dict_from_system().weekday)
+func wday_hp() -> float: return stage_hp(maxi(1, state.bestStage - 2)) * tune("wdayHpMult")
+## Today's treasure: one resource by weekday, Sunday a little of everything.
+## Example: Monday at best stage 23 -> {"gold": boss gold x wdayGold}.
+func wday_reward() -> Dictionary:
+	var b: int = state.bestStage
+	var pool: Dictionary = {"gold": kill_gold(b, true) * tune("wdayGold"), "stones": tune("wdayStones") * (1 + b / 10), "souls": tune("wdaySouls") + b / 10}
+	var res: String = WDAY[weekday()].res
+	if res == "all": return {"gold": pool.gold * 0.5, "stones": pool.stones * 0.5, "souls": pool.souls * 0.5}
+	return {res: pool[res]}
+func tower_hp(f: int) -> float: return stage_hp(tune("towerStage") + f * tune("towerStep")) * tune("towerHpMult")
+func tower_reward(f: int) -> Dictionary: return {"souls": tune("towerSouls") + f / 5, "stones": tune("towerStones") * f}
+
+## Starts a timed boss fight away from the road (weekday dungeon or tower); the road resumes after.
+func _enter_mode(mode: String, time: float, title: String, lines: Array, color: Color) -> void:
+	state.ret = {"stage": state.stage, "kills": state.kills, "farming": state.farming}
+	state.mode = mode
+	state.modeIdx = 0
+	state.modeT = time + frost_bonus()
+	state.enemy = null
+	state.march = 0.6
+	popup(title, lines, color)
+	sfx("dungeon")
+
+func enter_wday() -> void:
+	if state.mode != "stage" or state.wdayTickets <= 0:
+		sfx("deny")
+		return
+	state.wdayTickets -= 1
+	var d: Dictionary = WDAY[weekday()]
+	_enter_mode("wday", tune("wdayTime"), "요일 던전 · " + d.name, ["보물 지기를 쓰러뜨려라", reward_text(wday_reward())], C_GOLD)
+
+func win_wday() -> void:
+	var got := grant(wday_reward())
+	leave_mode(true)
+	count("dungeons")
+	popup("보물 획득!", [got], C_GOLD)
+
+func enter_tower() -> void:
+	if state.mode != "stage":
+		sfx("deny")
+		return
+	_enter_mode("tower", tune("towerTime"), "시련의 탑 %d층" % state.tower, ["제한 시간 안에 수호자를 쓰러뜨려라", "첫 돌파: " + reward_text(tower_reward(state.tower))], C_GEM)
+
+func win_tower() -> void:
+	var got := grant(tower_reward(state.tower))
+	state.tower += 1
+	leave_mode(true)
+	popup("시련의 탑 돌파! 다음은 %d층" % state.tower, [got], C_GEM)
 
 # ---- Promotion: a duel with the order's examiner -------------------------------------------
 
@@ -634,6 +758,43 @@ func cast_skill(id: String, enemy_x: float) -> bool:
 	sfx("skill_" + id)
 	return true
 
+func ult_ready(id: String) -> bool: return state.lv[id] > 0 and float(state.ult[id]) >= 1.0
+func ult_desc(id: String) -> String:
+	match id:
+		"knight": return ULTS.knight.desc % fmt(tune("ultKnight"))
+		"archer": return ULTS.archer.desc % int(tune("ultArrows"))
+		"cleric": return ULTS.cleric.desc % int(tune("sanctTime") * tune("ultCleric"))
+		_: return ULTS.pyro.desc % fmt(tune("ultPyro"))
+
+## Fires a full ultimate: big damage or a long buff, a cut-in banner, the gauge back to zero.
+func fire_ult(id: String, enemy_x: float) -> bool:
+	if not ult_ready(id) or state.cutin != null: return false
+	if id != "cleric" and not targetable(): return false
+	state.ult[id] = 0.0
+	var dps := maxf(total_dps(), tap_damage())
+	match id:
+		"knight":
+			damage(dps * tune("ultKnight"), true, C_TORCH_HI, enemy_x)
+			state.fx.append({"kind": "bigslash", "t": 0.0})
+			state.fx.append({"kind": "bigslash", "t": -0.15})
+		"archer":
+			for i in int(tune("ultArrows")):
+				state.shots.append({"kind": "fall", "x0": enemy_x + rng.randf_range(-36, 36), "y0": -260.0 - i * 24.0, "x1": enemy_x + rng.randf_range(-12, 12), "y1": -24.0,
+					"arc": 0.0, "t": 0.0, "dur": 0.22 + i * 0.05, "dmg": dps * tune("rainPower"), "color": C_GOOD})
+		"cleric":
+			state.buffs.sanct = tune("sanctTime") * tune("ultCleric")
+			state.fx.append({"kind": "sanct", "t": 0.0})
+			if targetable(): damage(dps * 2.0, false, C_HOLY, enemy_x)
+		"pyro":
+			damage(dps * tune("ultPyro"), true, C_EMBER, enemy_x)
+			state.buffs.burn = 5.0
+			state.fx.append({"kind": "storm", "t": 0.0})
+	state.cutin = {"id": id, "t": 0.0}
+	state.anim[id] = tune("attackAnimTime")
+	count("casts")
+	sfx("rankup")
+	return true
+
 func upgrade_spirit(id: String) -> void:
 	if spirit_lv(id) == 0: return
 	var c := spirit_cost(id)
@@ -670,6 +831,9 @@ func today() -> String:
 
 func check_day() -> void:
 	var t := today()
+	if state.wdayDay != t:
+		state.wdayDay = t
+		state.wdayTickets = int(tune("wdayTickets"))
 	if state.daily.day != t:
 		state.daily = {"day": t, "prog": {}, "claimed": {}, "bonus": false}
 
@@ -796,7 +960,7 @@ func continue_save() -> bool:
 
 ## JSON brings every number back as a float; counters that index arrays must be ints again.
 func _fix_numbers() -> void:
-	for k in ["stage", "kills", "maxStage", "bestStage", "embers", "rebirths", "stones", "scrolls", "souls", "keys", "rank", "floor", "taps", "modeIdx"]:
+	for k in ["stage", "kills", "maxStage", "bestStage", "embers", "rebirths", "stones", "scrolls", "souls", "keys", "rank", "floor", "taps", "modeIdx", "tower", "wdayTickets"]:
 		state[k] = int(state[k])
 	for d in ["lv", "stars", "skillLv", "spiritLv", "ach", "stats"]:
 		for k in state[d]: state[d][k] = int(state[d][k])
@@ -808,6 +972,9 @@ func _fix_numbers() -> void:
 	if state.drop != null:
 		state.drop.r = int(state.drop.r); state.drop.pct = int(state.drop.pct); state.drop.plus = int(state.drop.plus)
 	state.attend.idx = int(state.attend.idx)
+	state.relics = state.relics.map(func(v): return int(v))
+	for k in state.ult: state.ult[k] = float(state.ult[k])
+	state.cutin = null
 	for k in state.daily.prog: state.daily.prog[k] = int(state.daily.prog[k])
 
 func claim_away() -> void:
@@ -862,6 +1029,14 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 		for i in slots_open():
 			var id = state.slots[i]
 			if id != null and float(state.skillCd.get(id, 0.0)) <= 0.0: cast_skill(id, enemy_x)
+	if state.cutin != null:
+		state.cutin.t += dt
+		if state.cutin.t > tune("cutinTime"): state.cutin = null
+	if state.autoSkill and state.cutin == null:
+		for h in HEROES:
+			if ult_ready(h.id) and targetable():
+				fire_ult(h.id, enemy_x)
+				break
 	# marching between enemies
 	var e = state.enemy
 	if e == null:
@@ -890,6 +1065,10 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 			if state.mode == "trial":
 				leave_mode(false)
 				popup("시험 실패", ["더 강해져서 다시 도전하라"], C_MUTED)
+			elif state.mode in ["wday", "tower"]:
+				var what: String = "시련의 탑 %d층" % state.tower if state.mode == "tower" else "요일 던전"
+				leave_mode(false)
+				popup("시간이 다 됐다", [what + " · 더 강해져서 다시 도전하라"], C_MUTED)
 			else:
 				leave_mode(false)
 	# the party attacks on its own clocks
@@ -901,6 +1080,7 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 		state.cd[h.id] -= dt
 		if state.cd[h.id] > 0 or not target: continue
 		state.cd[h.id] += tune(h.every)
+		state.ult[h.id] = minf(1.0, state.ult[h.id] + tune("ultPerHit"))
 		var hit := dps * tune(h.every)
 		var x0: float = hero_x.call(h.id)
 		match h.id:
@@ -955,6 +1135,7 @@ func tap_attack(enemy_x: float, auto: bool = false) -> void:
 	state.taps += 1
 	if not auto: count("taps")
 	var dmg := tap_damage()
+	state.ult.knight = minf(1.0, state.ult.knight + tune("ultPerTap"))
 	var crit := rng.randf() < 0.08
 	damage(dmg * 3.0 if crit else dmg, crit, C_TORCH_HI if crit else C_INK, enemy_x)
 	state.anim.knight = tune("attackAnimTime")

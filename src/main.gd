@@ -13,13 +13,23 @@ const PANEL_Y := 358
 const TAB_Y := 584
 const GROUND_Y := 300
 
-const PAL := {
-	"ink": Color("f3e6cc"), "muted": Color("c4ad8a"), "dim": Color("a08c72"), "torch": Color("ff9a3c"), "torch_hi": Color("ffd27a"),
-	"gold": Color("f6c453"), "threat": Color("e04848"), "ember": Color("ff6a2a"), "holy": Color("ffe9a6"), "gem": Color("5fb6ff"),
-	"soul": Color("c084ff"), "scroll": Color("e8d3a8"), "wood": Color("5b3a22"), "wood_hi": Color("7d5230"), "wood_dk": Color("3a2414"),
-	"trim": Color("d4a24a"), "trim_hi": Color("ffe08a"), "leather": Color("2a1d16"), "leather_hi": Color("36261c"), "good": Color("8ee27a"),
-	"black": Color("0b0705"),
+## Two palettes: DARK for text on the navy bars and the battlefield, PANEL for text on the cream
+## panels. `PAL` points at whichever is in use; _draw_panel and the popups switch it.
+const PAL_DARK := {
+	"ink": Color("fff3dc"), "muted": Color("c8cce8"), "dim": Color("8a90b8"), "torch": Color("ff9a3c"), "torch_hi": Color("ffd27a"),
+	"gold": Color("ffd45a"), "threat": Color("ff5a5a"), "ember": Color("ff6a2a"), "holy": Color("ffe9a6"), "gem": Color("7ac8ff"),
+	"soul": Color("d09cff"), "scroll": Color("f0dcb0"), "wood": Color("2a2f5a"), "wood_hi": Color("3c4478"), "wood_dk": Color("1c1f3c"),
+	"trim": Color("e6b446"), "trim_hi": Color("ffe282"), "leather": Color("222446"), "leather_hi": Color("2e3462"), "good": Color("8ee27a"),
+	"black": Color("141428"),
 }
+const PAL_PANEL := {
+	"ink": Color("222446"), "muted": Color("5a5470"), "dim": Color("9a90a4"), "torch": Color("e0761a"), "torch_hi": Color("c8601a"),
+	"gold": Color("b8800c"), "threat": Color("d03030"), "ember": Color("e0561a"), "holy": Color("c89a1a"), "gem": Color("2a78c8"),
+	"soul": Color("8a4ad0"), "scroll": Color("8a6a40"), "wood": Color("2a2f5a"), "wood_hi": Color("3c4478"), "wood_dk": Color("1c1f3c"),
+	"trim": Color("c89a3a"), "trim_hi": Color("a86a10"), "leather": Color("f7ecd2"), "leather_hi": Color("fbf3df"), "good": Color("2f8f3a"),
+	"black": Color("222446"),
+}
+var PAL: Dictionary = PAL_DARK
 const TABS := [["party", "파티", "helm"], ["skill", "스킬", "book"], ["gear", "장비", "sword"], ["adv", "모험", "door"], ["quest", "임무", "scroll"], ["rebirth", "환생", "flame"]]
 const BM := {
 	"coin": ["..kkkkk..", ".kyyyyyk.", "kywwyyyok", "kywyyyyok", "kyyyyyyok", "kyyyyyyok", "kyyyyyook", ".koooook.", "..kkkkk.."],
@@ -123,6 +133,7 @@ func _tap(p: Vector2) -> void:
 			scene = "play"
 			_play("click")
 		"pause": scene = "play"
+		"map": scene = "play"
 		"results": scene = "play"
 		"play":
 			var s := Game.state
@@ -180,6 +191,8 @@ func _press(id: String) -> void:
 	var s := Game.state
 	match k:
 		"pause": scene = "pause"
+		"map": scene = "map"
+		"ult": Game.fire_ult(v, enemy_x())
 		"mute": muted = not muted
 		"boss": Game.challenge_boss()
 		"leave": Game.leave_mode(false)
@@ -200,6 +213,9 @@ func _press(id: String) -> void:
 		"store": Game.store_drop()
 		"merge": Game.merge(v)
 		"dungeon": Game.enter_dungeon()
+		"wday": Game.enter_wday()
+		"tower": Game.enter_tower()
+		"av": s.advView = v
 		"trial": Game.start_trial()
 		"spirit":
 			if Game.spirit_lv(v) > 0: s.spirit = v
@@ -232,6 +248,9 @@ func buttons() -> Array:
 	var s := Game.state
 	var b := []
 	b.append({"id": "pause", "x": W - 34, "y": 6, "w": 28, "h": 28})
+	if Game.state.mode == "stage": b.append({"id": "map", "x": 136, "y": 2, "w": 100, "h": 36})
+	for h in Game.HEROES:
+		if Game.ult_ready(h.id): b.append({"id": "ult:" + h.id, "x": hero_x(h.id) - 20, "y": GROUND_Y - 96, "w": 40, "h": 100})
 	b.append({"id": "mute", "x": W - 66, "y": 6, "w": 28, "h": 28})
 	for i in 3: b.append({"id": "cast:%d" % i, "x": 8 + i * 42, "y": HUD_H + 6, "w": 38, "h": 38})
 	b.append({"id": "auto", "x": 134, "y": HUD_H + 12, "w": 40, "h": 26})
@@ -259,12 +278,16 @@ func buttons() -> Array:
 				b.append({"id": "store", "x": W - 80, "y": P + 104, "w": 68, "h": 38})
 			for i in 2: b.append({"id": "merge:" + ["weapon", "armor"][i], "x": W - 122, "y": P + 162 + i * 30, "w": 110, "h": 28})
 		"adv":
-			b.append({"id": "dungeon", "x": W - 98, "y": P + 14, "w": 88, "h": 44})
-			b.append({"id": "trial", "x": W - 98, "y": P + 86, "w": 88, "h": 44})
-			for i in Game.SPIRITS.size():
-				var sp: Dictionary = Game.SPIRITS[i]
-				b.append({"id": "spirit:" + sp.id, "x": 8 + i * 116, "y": P + 146, "w": 112, "h": 50})
-				b.append({"id": "spup:" + sp.id, "x": 12 + i * 116, "y": P + 196, "w": 104, "h": 26})
+			var views := [["dungeon", "던전 · 탑"], ["rank", "승급 · 정령"]]
+			for i in 2: b.append({"id": "av:" + views[i][0], "label": views[i][1], "x": 8 + i * 174, "y": P + 6, "w": 170, "h": 24})
+			if s.get("advView", "dungeon") == "dungeon":
+				for i in 3: b.append({"id": ["dungeon", "wday", "tower"][i], "x": W - 98, "y": P + 42 + i * 62, "w": 88, "h": 46})
+			else:
+				b.append({"id": "trial", "x": W - 98, "y": P + 44, "w": 88, "h": 44})
+				for i in Game.SPIRITS.size():
+					var sp: Dictionary = Game.SPIRITS[i]
+					b.append({"id": "spirit:" + sp.id, "x": 8 + i * 116, "y": P + 104, "w": 112, "h": 50})
+					b.append({"id": "spup:" + sp.id, "x": 12 + i * 116, "y": P + 154, "w": 104, "h": 26})
 		"rebirth":
 			b.append({"id": "rebirth", "x": 40, "y": P + 166, "w": W - 80, "h": 48})
 		"quest":
@@ -349,10 +372,63 @@ func _draw() -> void:
 		"pause":
 			_draw_play()
 			_shade(0.7)
-			wood_frame(70, H / 2 - 50, W - 140, 90, PAL.leather)
-			px.text_outlined("일시정지", W / 2, H / 2 - 14, 20, PAL.ink)
-			px.text("탭하면 계속 · 뒤로 가기 한 번 더: 저장 후 종료", W / 2, H / 2 + 18, 11, PAL.muted)
+			wood_frame(50, H / 2 - 50, W - 100, 90, PAL.leather)
+			px.text("일시정지", W / 2, H / 2 - 14, 20, PAL_PANEL.ink)
+			px.text("탭하면 계속 · 뒤로 가기 한 번 더: 저장 후 종료", W / 2, H / 2 + 18, 11, PAL_PANEL.muted)
+		"map":
+			_draw_play()
+			_shade(0.6)
+			_draw_map()
 		"results": _draw_results()
+
+## Where each zone's map card looks into its backdrop (top-left of a 96x58 window).
+const MAP_CROP := [Vector2(196, 150), Vector2(150, 150), Vector2(30, 120), Vector2(120, 112), Vector2(30, 30), Vector2(130, 168)]
+
+## The road to the demon castle: one card per chapter (a window onto its backdrop, its boss,
+## its relic), the party's face on the chapter it is in, the abyss beyond. Tap anywhere to close.
+func _draw_map() -> void:
+	var s := Game.state
+	PAL = PAL_PANEL
+	var x0 := 14.0
+	var y0 := 58.0
+	var w := W - 28.0
+	wood_frame(x0, y0, w, 520)
+	ribbon(W / 2, y0 - 8, 150, "마왕성으로 가는 길")
+	var n := Game.ZONE_NAMES.size()
+	var ch := 78.0
+	var here := Game.zone_index(s.stage)
+	var best := Game.zone_index(s.bestStage)
+	for k in n:
+		var zi := n - 1 - k                                   # the abyss on top, the meadow at the bottom
+		var y := y0 + 14 + k * ch
+		var open := zi <= best
+		var abyss := zi == n - 1
+		var cleared := zi < best or (abyss and false)
+		card(x0 + 8, y, w - 16, ch - 8, PAL.trim if zi == here else Color(), Color("fff6dc") if zi == here else Color())
+		var bg := px.texture("bg_" + Backdrop.ZONE_ART[zi])
+		var tx := x0 + 14
+		var ty := y + 6
+		if bg != null:
+			px.rect(tx - 1, ty - 1, 98, ch - 18, PAL_PANEL.black)
+			var crop: Vector2 = MAP_CROP[zi]
+			draw_texture_rect_region(bg, Rect2(tx, ty, 96, ch - 20), Rect2(crop.x, crop.y, 96, ch - 20), Color.WHITE if open else Color(0.25, 0.25, 0.3))
+		if zi == here: px.portrait("knight", tx + 28, ty + 8, false)
+		var title := ("심연" if abyss else "챕터 %d · %s" % [zi + 1, Game.ZONE_NAMES[zi]]) if open else "???"
+		px.text(title, tx + 104, y + 14, 11, PAL.ink if open else PAL.dim, "left")
+		var sub: String
+		if abyss: sub = ("최고 %s · 끝없이 내려간다" % Game.stage_label(s.bestStage)) if open else "마왕을 쓰러뜨리면 열린다"
+		elif zi == here: sub = "지금 %s · 보스 %s" % [Game.stage_label(s.stage), Game.BOSSES[zi].name]
+		elif cleared: sub = "돌파 · 보스 %s" % Game.BOSSES[zi].name
+		else: sub = "보스 %s" % (Game.BOSSES[zi].name if open else "???")
+		px.text(sub, tx + 104, y + 31, 11, PAL.muted, "left", false)
+		if not abyss:
+			var got := Game.has_relic(zi)
+			icon("gem" if got else "crown", tx + 104, y + 44)
+			px.text(("유물 %s · %s" % [Game.RELICS[zi].name, Game.relic_desc(zi)]) if got else "유물: 보스 첫 처치 시 획득", tx + 116, y + 49, 11, PAL.good if got else PAL.dim, "left", false)
+		if k < n - 1:
+			for d in 3: px.rect(x0 + 62, y + ch - 8 + d * 3, 2, 2, PAL_PANEL.trim)
+	px.text("탭해서 닫기", W / 2, y0 + 510, 11, PAL.dim, "center", false)
+	PAL = PAL_DARK
 
 func _shade(a: float) -> void: draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.015, 0.03, a))
 
@@ -377,11 +453,9 @@ func wood_frame(x: float, y: float, w: float, h: float, _fill: Color = PAL.leath
 
 ## A leather card. `edge` tints the border for rarity or state; plain cards use the PixelLab part.
 func card(x: float, y: float, w: float, h: float, edge: Color = Color(), fill: Color = Color()) -> void:
-	if edge == Color() and px.nine("ui_card", x, y, w, h):
-		px.rect(x + 4, y + 4, w - 8, h - 8, Color(0.04, 0.03, 0.02, 0.45))
-		return
+	if edge == Color() and px.nine("ui_card", x, y, w, h): return
 	var e := edge if edge != Color() else Color("6a4a2a")
-	var f := fill if fill != Color() else PAL.leather_hi
+	var f: Color = fill if fill != Color() else PAL.leather_hi
 	px.rect(x + 1, y, w - 2, h, PAL.black)
 	px.rect(x, y + 1, w, h - 2, PAL.black)
 	px.rect(x + 1, y + 1, w - 2, h - 2, e)
@@ -392,8 +466,12 @@ func card(x: float, y: float, w: float, h: float, edge: Color = Color(), fill: C
 
 func ribbon(cx: float, y: float, w: float, label: String) -> void:
 	if not px.nine("ui_ribbon", cx - w / 2 - 14, y - 3, w + 28, 24):
-		px.rect(cx - w / 2, y, w, 18, Color("8e1f1f"))
-	px.text(label, cx, y + 9, 11, PAL.trim_hi)
+		px.rect(cx - w / 2, y, w, 18, Color("c42840"))
+	px.text_outlined(label, cx, y + 9, 11, Color("fff3dc"))
+
+## A bright accent made for the dark bars, darkened enough to read on a cream panel.
+func _on_cream(c: Color) -> Color:
+	return c if c.get_luminance() < 0.55 else Color.from_hsv(c.h, minf(1.0, c.s * 1.1 + 0.1), 0.62)
 
 ## A button from the PixelLab parts; `cur` names the currency icon drawn beside `sub`.
 func button(b: Dictionary, label: String, sub: String, enabled: bool, hot: bool, cur: String = "coin") -> void:
@@ -404,16 +482,18 @@ func button(b: Dictionary, label: String, sub: String, enabled: bool, hot: bool,
 	var h: float = b.h
 	if not px.nine("ui_btn_hot" if (hot and enabled) else "ui_btn", x, y, w, h):
 		px.rect(x, y, w, h, PAL.trim if enabled else Color("4a4040"))
-	if not enabled: px.rect(x + 2, y + 2, w - 4, h - 4, Color(0.04, 0.03, 0.02, 0.55))
+	if not enabled: px.nine("ui_btn_off", x, y, w, h)
 	var lx := x + w / 2
-	px.text(label, lx, y + (13.0 if sub != "" else (h - 3) / 2), 11, PAL.ink if enabled else PAL.dim)
+	var on_dark := not (hot and enabled)
+	px.text(label, lx, y + (13.0 if sub != "" else (h - 3) / 2), 11, (PAL_DARK.ink if on_dark else PAL_PANEL.ink) if enabled else Color("e4e2ee"))
 	if sub != "":
 		var tw := px.text_width(sub, 11)
 		var ix := roundf(lx - tw / 2 - 6)
 		if cur == "coin": coin(ix, y + 28)
 		else: icon(cur, ix - 4, y + 24)
-		var cc: Color = {"coin": PAL.gold, "gem": PAL.gem, "soul": PAL.soul, "key": PAL.gold}.get(cur, PAL.scroll)
-		px.text(sub, lx + 5, y + 28, 11, cc if enabled else PAL.dim)
+		var P: Dictionary = PAL_DARK if on_dark else PAL_PANEL
+		var cc: Color = {"coin": P.gold, "gem": P.gem, "soul": P.soul, "key": P.gold}.get(cur, P.scroll)
+		px.text(sub, lx + 5, y + 28, 11, cc if enabled else Color("e4e2ee"))
 
 func bar(x: float, y: float, w: float, h: float, p: float, c: Color, back: Color = Color("140c08")) -> void:
 	p = clampf(p, 0, 1)
@@ -530,6 +610,11 @@ func _draw_title() -> void:
 	if Game.has_save(): px.text("여기를 누르면 새로 시작", W / 2, 608, 11, PAL.dim)
 
 func _draw_results() -> void:
+	PAL = PAL_PANEL
+	_draw_results_body()
+	PAL = PAL_DARK
+
+func _draw_results_body() -> void:
 	_draw_play()
 	_shade(0.8)
 	var s := Game.state
@@ -537,7 +622,7 @@ func _draw_results() -> void:
 	flame(W / 2, 214, 3)
 	ribbon(W / 2, 248, 220, "잿불의 군주가 쓰러졌다")
 	px.text("걸린 시간 %s · 환생 %d회" % [Game.fmt_time(s.playTime), s.rebirths], W / 2, 290, 11, PAL.ink, "center", false)
-	px.text("잿불 %d개 · 서열 %s · 최고 스테이지 %d" % [s.embers, Game.RANKS[s.rank], s.bestStage], W / 2, 310, 11, PAL.ink, "center", false)
+	px.text("잿불 %d개 · 서열 %s · 최고 %s" % [s.embers, Game.RANKS[s.rank], Game.stage_label(s.bestStage)], W / 2, 310, 11, PAL.ink, "center", false)
 	px.text("행군은 계속된다. 탭해서 계속", W / 2, 360, 11, PAL.muted)
 
 # ---- Play ------------------------------------------------------------------------------------
@@ -568,6 +653,7 @@ func _draw_field() -> void:
 		var st := int(s.stars[id])
 		if st > 0: stars(roundf(x - st * 3), y - 72, st)
 		if id == "cleric" and an > 0: px.rect(hero_x(id) - 14, gy - 76, 28, 3, Color(PAL.holy, an / 0.4 * 0.6))
+		_ult_gauge(id, x, y, t)
 		if id == "pyro" and an > 0: flame(hero_x(id) + 18, gy - 30)
 	if s.spirit != null and Game.spirit_lv(s.spirit) > 0:
 		for sp in Game.SPIRITS:
@@ -617,17 +703,50 @@ func _draw_field() -> void:
 		px.text_outlined(f.txt, f.x, gy + f.y - f.t * 40, 20 if f.big else 11, Color(f.color, a))
 	if s.mode == "stage" and s.taps < 6 and s.rebirths == 0 and s.lv.knight < Game.tune("autoUnlockLevel"):
 		px.text_outlined("화면을 탭해서 베기", W / 2, HUD_H + 130, 18, Color(PAL.torch_hi, 0.6 + sin(t * 6) * 0.4))
+	_draw_cutin()
 	if not toast.is_empty():
 		var a: float = minf(1.0, toast.t / 0.3)
 		var tw := minf(W - 24, px.text_width(toast.msg, 11) + 28)
-		card(W / 2 - tw / 2, HUD_H + 152, tw, 22, Color("6a4a2a", a), Color(0.1, 0.07, 0.05, 0.85 * a))
+		card(W / 2 - tw / 2, HUD_H + 152, tw, 22, Color("5a64a0", a), Color(0.1, 0.07, 0.05, 0.85 * a))
 		px.text(toast.msg, W / 2, HUD_H + 163, 11, Color(toast.color, a))
 	if not pop.is_empty():
 		var lines: PackedStringArray = pop.lines
 		var h := 40 + lines.size() * 16
 		wood_frame(40, 120, W - 80, h)
 		ribbon(W / 2, 112, minf(220, px.text_width(pop.title, 11) + 40), pop.title)
-		for i in lines.size(): px.text(lines[i], W / 2, 144 + i * 16, 11, PAL.muted if i > 0 else pop.color)
+		for i in lines.size(): px.text(lines[i], W / 2, 144 + i * 16, 11, PAL_PANEL.muted if i > 0 else _on_cream(pop.color))
+
+## The ultimate gauge under a hero's feet; full, it pulses and a gold mark floats over the head.
+func _ult_gauge(id: String, x: float, y: float, t: float) -> void:
+	var g: float = Game.state.ult[id]
+	var ready := Game.ult_ready(id)
+	px.rect(x - 15, y + 5, 30, 4, PAL_DARK.black)
+	px.rect(x - 14, y + 6, roundf(28 * g), 2, PAL.trim_hi if ready and int(t * 6) % 2 == 0 else PAL.trim)
+	if ready:
+		var by := y - 86 + roundf(sin(t * 5) * 2)
+		px.disc(x, by, 8, Color(1, 0.9, 0.5, 0.35))
+		px.rect(x - 5, by - 5, 10, 10, PAL_DARK.black); px.rect(x - 4, by - 4, 8, 8, PAL.trim_hi)
+		px.rect(x - 1, by - 3, 2, 4, PAL_DARK.black); px.rect(x - 1, by + 2, 2, 1, PAL_DARK.black)
+
+## The cut-in when an ultimate fires: a navy band sweeps in with the hero's face and the move's name.
+func _draw_cutin() -> void:
+	var c = Game.state.cutin
+	if c == null: return
+	var dur := Game.tune("cutinTime")
+	var t: float = c.t
+	var slide := minf(1.0, t / 0.15)
+	var fade := clampf((dur - t) / 0.2, 0.0, 1.0)
+	var y := HUD_H + 70.0
+	var x := roundf(-W * (1.0 - slide))
+	px.rect(x, y, W, 64, Color(PAL_DARK.wood_dk, 0.88 * fade))
+	px.rect(x, y, W, 2, Color(PAL_DARK.trim_hi, fade)); px.rect(x, y + 62, W, 2, Color(PAL_DARK.trim_hi, fade))
+	for k in 6: px.rect(x + fposmod(t * 900.0 + k * 70.0, W + 60) - 60, y + 10 + k * 8, 40, 1, Color(1, 1, 1, 0.25 * fade))
+	px.rect(x + 18, y + 10, 44, 44, Color(PAL_DARK.trim, fade))
+	var face := px.texture(c.id + "_face")
+	if face != null: draw_texture_rect(face, Rect2(x + 20, y + 12, 40, 40), false, Color(1, 1, 1, fade))
+	var u: Dictionary = Game.ULTS[c.id]
+	px.text_outlined(u.name, x + 74, y + 24, 20, Color(PAL_DARK.trim_hi, fade), "left")
+	px.text(Game.ult_desc(c.id), x + 76, y + 48, 11, Color(PAL_DARK.ink, fade), "left", false)
 
 ## Which frame a hero shows: its attack while one plays, otherwise a looping walk.
 func _motion(id: String, attack_left: float, t: float) -> Dictionary:
@@ -684,28 +803,31 @@ func _draw_hud() -> void:
 	px.rect(0, 0, W, HUD_H, PAL.wood)
 	px.rect(0, 0, W, 1, PAL.wood_hi)
 	px.rect(0, HUD_H - 4, W, 1, PAL.black); px.rect(0, HUD_H - 3, W, 2, PAL.trim); px.rect(0, HUD_H - 1, W, 1, PAL.black)
-	card(4, 5, 112, 27, Color("6a4a2a"), Color("1a120e"))
+	card(4, 5, 112, 27, Color("5a64a0"), Color("1c1f3c"))
 	coin(16, 18, 2)
 	px.text(Game.fmt(s.gold), 30, 19, 20, PAL.gold, "left")
 	var boss: bool = s.enemy != null and s.enemy.boss and s.mode == "stage"
-	var label: String = "지하묘지 B%d · %d/2" % [s.floor, s.modeIdx + 1] if s.mode == "dungeon" else ("시험 · " + Game.RANKS[mini(s.rank + 1, 5)] if s.mode == "trial" else "스테이지 %d" % s.stage)
+	var label: String = {"dungeon": "지하묘지 B%d · %d/2" % [s.floor, s.modeIdx + 1], "trial": "시험 · " + Game.RANKS[mini(s.rank + 1, 5)],
+		"wday": "요일 던전 · " + Game.WDAY[Game.weekday()].name, "tower": "시련의 탑 %d층" % s.tower}.get(s.mode, Game.stage_label(s.stage))
 	px.text(label, 186, 12, 11, PAL.threat if boss else PAL.ink)
-	if s.mode == "stage": px.text(Game.ZONE_NAMES[Game.zone_index(s.stage)], 186, 26, 11, PAL.muted, "center", false)
+	if s.mode == "stage":
+		px.text(Game.ZONE_NAMES[Game.zone_index(s.stage)], 186, 26, 11, PAL.muted, "center", false)
+		icon("scroll", 230, 9)
 	else:
 		icon("crown", 160, 22)
 		px.text(Game.RANKS[s.rank], 172, 26, 11, PAL.trim_hi, "left")
 	var pb := _btn("pause")
 	var mb := _btn("mute")
-	card(pb.x, pb.y, pb.w, pb.h, PAL.trim, Color("3a2616"))
+	card(pb.x, pb.y, pb.w, pb.h, PAL.trim, Color("2e3462"))
 	px.rect(pb.x + 9, pb.y + 8, 4, 12, PAL.ink); px.rect(pb.x + 16, pb.y + 8, 4, 12, PAL.ink)
-	card(mb.x, mb.y, mb.w, mb.h, PAL.trim, Color("3a2616"))
+	card(mb.x, mb.y, mb.w, mb.h, PAL.trim, Color("2e3462"))
 	px.bitmap(BM.speaker, mb.x + 6, mb.y + 6, {"k": PAL.ink}, 2)
 	if muted: px.bitmap(BM.cross, mb.x + 16, mb.y + 9, {"x": PAL.threat}, 2)
 	else: px.bitmap(BM.waves, mb.x + 16, mb.y + 6, {"w": PAL.ink}, 2)
 	for i in 3:
 		var b := _btn("cast:%d" % i)
 		var open := i < Game.slots_open()
-		card(b.x, b.y, b.w, b.h, PAL.trim if open else Color("3a3030"), Color("120c0a"))
+		card(b.x, b.y, b.w, b.h, PAL.trim if open else Color("4a4a68"), Color("222446"))
 		if not open:
 			icon("crown", b.x + 15, b.y + 16)
 			continue
@@ -718,7 +840,7 @@ func _draw_hud() -> void:
 			px.rect(b.x + 2, b.y + 2, b.w - 4, roundf((b.h - 4) * cd / Game.tune(sk.cd)), Color(0, 0, 0, 0.65))
 			px.text_outlined(str(ceili(cd)), b.x + b.w / 2, b.y + b.h / 2, 11, PAL.ink)
 	var ab := _btn("auto")
-	card(ab.x, ab.y, ab.w, ab.h, PAL.trim_hi if s.autoSkill else Color("4a4040"), Color("5a2a14") if s.autoSkill else Color("1a1414"))
+	card(ab.x, ab.y, ab.w, ab.h, PAL.trim_hi if s.autoSkill else Color("6a6a88"), Color("8a5a14") if s.autoSkill else Color("2a2c48"))
 	px.text("AUTO", ab.x + ab.w / 2, ab.y + ab.h / 2, 11, PAL.torch_hi if s.autoSkill else PAL.dim)
 	var bb := _btn("boss")
 	if not bb.is_empty(): button(bb, "보스 도전", "", true, true)
@@ -739,10 +861,10 @@ func _draw_strip() -> void:
 		var w := (W - 16.0) / n
 		for i in n:
 			px.rect(8 + i * w, FIELD_B + 5, w - 2, 8, PAL.black)
-			px.rect(9 + i * w, FIELD_B + 6, w - 4, 6, PAL.torch if i < s.kills else Color("2a1a10"))
+			px.rect(9 + i * w, FIELD_B + 6, w - 4, 6, PAL.torch if i < s.kills else Color("1c1f3c"))
 	else:
-		var total := (Game.tune("dungeonTime") if s.mode == "dungeon" else Game.tune("trialTime")) + Game.frost_bonus()
-		bar(8, FIELD_B + 6, W - 16, 6, s.modeT / total, PAL.soul if s.mode == "dungeon" else PAL.gem)
+		var total: float = Game.tune({"dungeon": "dungeonTime", "trial": "trialTime", "wday": "wdayTime", "tower": "towerTime"}.get(s.mode, "trialTime")) + Game.frost_bonus()
+		bar(8, FIELD_B + 6, W - 16, 6, s.modeT / total, {"dungeon": PAL.soul, "wday": PAL.gold}.get(s.mode, PAL.gem))
 	var y := FIELD_B + 21
 	for r in [["gem", s.stones, PAL.gem, 8], ["scroll", s.scrolls, PAL.scroll, 66], ["soul", s.souls, PAL.soul, 122], ["key", s.keys, PAL.gold, 174]]:
 		icon(r[0], r[3], y - 4)
@@ -755,6 +877,7 @@ func _draw_strip() -> void:
 func _draw_panel() -> void:
 	var s := Game.state
 	wood_frame(0, PANEL_Y, W, TAB_Y - PANEL_Y + 2)
+	PAL = PAL_PANEL
 	match s.tab:
 		"party": _draw_party()
 		"skill": _draw_skills()
@@ -762,15 +885,16 @@ func _draw_panel() -> void:
 		"adv": _draw_adventure()
 		"quest": _draw_quests()
 		"rebirth": _draw_rebirth()
+	PAL = PAL_DARK
 	px.rect(0, TAB_Y, W, H - TAB_Y, PAL.wood_dk)
 	for b in buttons_cache:
 		if not b.id.begins_with("tab:"): continue
 		var on: bool = s.tab == b.id.substr(4)
 		if not px.nine("ui_tab", b.x, b.y, b.w, b.h): px.rect(b.x, b.y, b.w, b.h, PAL.wood_hi if on else PAL.wood)
-		if not on: px.rect(b.x, b.y, b.w, b.h, Color(0, 0, 0, 0.45))
-		else: px.rect(b.x + 2, b.y + 2, b.w - 4, 2, PAL.trim)
+		if not on: px.rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, Color(0.13, 0.14, 0.27, 0.82))
+		else: px.rect(b.x + 3, b.y + 3, b.w - 6, 2, PAL.trim)
 		icon(b.icon, b.x + b.w / 2 - BM[b.icon][0].length(), b.y + 6, 2)
-		px.text(b.label, b.x + b.w / 2, b.y + b.h - 11, 11, PAL.trim_hi if on else PAL.muted)
+		px.text(b.label, b.x + b.w / 2, b.y + b.h - 11, 11, PAL_PANEL.ink if on else PAL.muted)
 		if _tab_alert(b.id.substr(4)):
 			px.rect(b.x + b.w - 14, b.y + 5, 7, 7, PAL.black)
 			px.rect(b.x + b.w - 13, b.y + 6, 5, 5, PAL.threat)
@@ -784,7 +908,7 @@ func _tab_alert(tab: String) -> bool:
 			for h in Game.HEROES:
 				if s.lv[h.id] > 0 and Game.can_evolve(h.id): return true
 			return false
-		"adv": return s.mode == "stage" and (s.keys > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
+		"adv": return s.mode == "stage" and (s.keys > 0 or s.wdayTickets > 0 or (s.rank < 5 and s.bestStage >= Game.rank_req(s.rank + 1)))
 		"quest": return Game.quest_alert()
 	return false
 
@@ -795,7 +919,7 @@ func _draw_party() -> void:
 		var y := PANEL_Y + 4 + i * 56
 		var lv: int = s.lv[h.id]
 		card(6, y + 4, W - 12, 52)
-		card(10, y + 8, 44, 44, PAL.trim, Color("120c0a"))
+		card(10, y + 8, 44, 44, PAL.trim, Color("222446"))
 		px.portrait(h.id, 12, y + 10, lv == 0)
 		px.text(h.name, 60, y + 16, 11, PAL.ink if lv > 0 else PAL.muted, "left")
 		stars(60 + px.text_width(h.name, 11) + 4, y + 13, int(s.stars[h.id]))
@@ -824,11 +948,11 @@ func _draw_skills() -> void:
 		var unl := Game.skill_unlocked(sk)
 		var eq: bool = sk.id in s.slots
 		var sel: bool = s.selSkill == sk.id
-		card(b.x, b.y, b.w, b.h, PAL.trim_hi if sel else (PAL.trim if eq else Color("5a4030")), Color("3a2818") if sel else PAL.leather_hi)
-		card(b.x + 5, b.y + 10, 36, 36, Color("6a4a2a"), Color("120c0a"))
+		card(b.x, b.y, b.w, b.h, PAL.trim_hi if sel else (PAL.trim if eq else Color("b8a888")), Color("fff1c8") if sel else PAL.leather_hi)
+		card(b.x + 5, b.y + 10, 36, 36, Color("5a64a0"), Color("222446"))
 		px.icon_tex(sk.icon, b.x + 7, b.y + 12, not unl)
 		px.text(sk.name, b.x + 46, b.y + 16, 11, PAL.ink if unl else PAL.dim, "left")
-		px.text("Lv%d" % int(s.skillLv.get(sk.id, 1)) if unl else "스테이지 %d" % int(Game.tune(sk.unlock)), b.x + 46, b.y + 32, 11, PAL.scroll if unl else PAL.dim, "left", false)
+		px.text("Lv%d" % int(s.skillLv.get(sk.id, 1)) if unl else Game.stage_label(int(Game.tune(sk.unlock))), b.x + 46, b.y + 32, 11, PAL.scroll if unl else PAL.dim, "left", false)
 		if eq: px.text("장착", b.x + 46, b.y + 45, 11, PAL.trim_hi, "left")
 	var sk := Game.skill_by_id(s.selSkill)
 	var unl := Game.skill_unlocked(sk)
@@ -837,14 +961,14 @@ func _draw_skills() -> void:
 	px.text("%s  Lv%d" % [sk.name, lv], 18, PANEL_Y + 136, 11, PAL.trim_hi, "left")
 	px.text("재사용 %d초" % int(Game.tune(sk.cd)), W - 18, PANEL_Y + 136, 11, PAL.muted, "right", false)
 	px.text(Game.skill_desc(sk.id, 1.0 + Game.tune("skillLvStep") * (lv - 1)), 18, PANEL_Y + 152, 11, PAL.ink, "left", false)
-	px.text("다음 레벨: " + Game.skill_desc(sk.id, 1.0 + Game.tune("skillLvStep") * lv) if unl else "최고 스테이지 %d에 해금" % int(Game.tune(sk.unlock)), 18, PANEL_Y + 167, 11, PAL.dim, "left", false)
+	px.text("다음 레벨: " + Game.skill_desc(sk.id, 1.0 + Game.tune("skillLvStep") * lv) if unl else "최고 %s에 해금" % Game.stage_label(int(Game.tune(sk.unlock))), 18, PANEL_Y + 167, 11, PAL.dim, "left", false)
 	var on: bool = sk.id in s.slots
 	button(_btn("equipsk"), "해제" if on else "장착 (슬롯 %d칸)" % Game.slots_open(), "", unl, unl and not on)
 	button(_btn("upsk"), "레벨 업", str(lv), unl and s.scrolls >= lv, unl and s.scrolls >= lv, "scroll")
 
 func _gear_card(x: float, y: float, w: float, item, slot: String) -> void:
 	var c: Color = Game.RARITY[item.r].color if item != null else PAL.dim
-	card(x, y, w, 80, c if item != null else Color("5a4030"), PAL.leather_hi)
+	card(x, y, w, 80, c if item != null else Color("b8a888"), PAL.leather_hi)
 	px.text("무기" if slot == "weapon" else "갑옷", x + 8, y + 10, 11, PAL.muted, "left", false)
 	if slot == "weapon": sword_icon(x + 22, y + 32, c)
 	else: armor_icon(x + 22, y + 32, c)
@@ -869,7 +993,7 @@ func _draw_gear() -> void:
 			button(b, "강화 +%d · %d" % [g.plus + 1, c], "", s.stones >= c, s.stones >= c)
 			icon("gem", b.x + 8, b.y + 10)
 	var d = s.drop
-	card(8, P + 92, W - 16, 62, Game.RARITY[d.r].color if d != null else Color("5a4030"), PAL.leather_hi)
+	card(8, P + 92, W - 16, 62, Game.RARITY[d.r].color if d != null else Color("b8a888"), PAL.leather_hi)
 	if d != null:
 		if d.slot == "weapon": sword_icon(30, P + 122, Game.RARITY[d.r].color)
 		else: armor_icon(30, P + 122, Game.RARITY[d.r].color)
@@ -895,28 +1019,58 @@ func _draw_gear() -> void:
 func _draw_adventure() -> void:
 	var s := Game.state
 	var P := PANEL_Y
-	card(8, P + 6, W - 16, 60, Color("6a3a8a"), Color("241830"))
-	icon("door", 16, P + 16, 3)
-	px.text("지하묘지 B%d" % s.floor, 50, P + 18, 11, PAL.soul, "left")
-	px.text("보스 2 · %d초" % int(Game.tune("dungeonTime") + Game.frost_bonus()), 50, P + 33, 11, PAL.muted, "left", false)
-	px.text("보상 강화석 %d · 두루마리 %d" % [int(Game.tune("dungeonStones")) * s.floor * 2, (int(Game.tune("dungeonScrolls")) + s.floor / 2) * 2], 50, P + 48, 11, PAL.gem, "left", false)
-	var ok_d: bool = s.mode == "stage" and s.keys > 0
-	button(_btn("dungeon"), "입장", "%d/%d" % [s.keys, int(Game.tune("keysMax"))], ok_d, ok_d, "key")
+	var view: String = s.get("advView", "dungeon")
+	for bt in buttons_cache:
+		if not bt.id.begins_with("av:"): continue
+		var on: bool = view == bt.id.substr(3)
+		card(bt.x, bt.y, bt.w, bt.h, PAL.trim if on else Color("b8a888"), Color("ffe9a6") if on else PAL.leather_hi)
+		px.text(bt.label, bt.x + bt.w / 2, bt.y + bt.h / 2, 11, PAL.ink if on else PAL.muted)
+	if view == "dungeon": _draw_dungeons(P + 36)
+	else: _draw_rank(P + 36)
+
+## The crypt (keys), today's weekday dungeon (tickets) and the tower of trials (a floor record).
+func _draw_dungeons(y: float) -> void:
+	var s := Game.state
+	var rows := [
+		["door", "지하묘지 B%d" % s.floor, "보스 2 · %d초" % int(Game.tune("dungeonTime") + Game.frost_bonus()),
+			"보상 강화석 %d · 두루마리 %d" % [int(Game.tune("dungeonStones")) * s.floor * 2, (int(Game.tune("dungeonScrolls")) + s.floor / 2) * 2], Color("8a5ac8"), Color("f1e6fb"), PAL.soul],
+		["coin", "요일 던전 · " + Game.WDAY[Game.weekday()].name, "보물 지기 1 · %d초 · 오늘 남은 입장 %d" % [int(Game.tune("wdayTime")), s.wdayTickets],
+			"보상 " + Game.reward_text(Game.wday_reward()), Color("c89a3a"), Color("fff3d0"), PAL.gold],
+		["crown", "시련의 탑 %d층" % s.tower, "수호자 1 · %d초 · 층마다 강해진다" % int(Game.tune("towerTime")),
+			"첫 돌파 " + Game.reward_text(Game.tower_reward(s.tower)), Color("5a7ac0"), Color("e6eefb"), PAL.gem],
+	]
+	for i in 3:
+		var r: Array = rows[i]
+		var cy := y + i * 62
+		card(8, cy, W - 16, 58, r[4], r[5])
+		if r[0] == "coin": coin(28, cy + 28, 2)
+		else: icon(r[0], 16, cy + 12, 3)
+		px.text(r[1], 50, cy + 12, 11, r[6], "left")
+		px.text(r[2], 50, cy + 27, 11, PAL.muted, "left", false)
+		px.text(r[3], 50, cy + 42, 11, PAL.gem, "left", false)
+	var free: bool = s.mode == "stage"
+	button(_btn("dungeon"), "입장", "%d/%d" % [s.keys, int(Game.tune("keysMax"))], free and s.keys > 0, free and s.keys > 0, "key")
+	button(_btn("wday"), "입장", "%d/%d" % [s.wdayTickets, int(Game.tune("wdayTickets"))], free and s.wdayTickets > 0, free and s.wdayTickets > 0, "coin")
+	button(_btn("tower"), "도전", "", free, free)
+
+## Promotion trial and the spirits who join at each rank.
+func _draw_rank(y: float) -> void:
+	var s := Game.state
 	var next: int = s.rank + 1
 	var top := next >= Game.RANKS.size()
-	card(8, P + 78, W - 16, 60, Color("3a5a8a"), Color("18202e"))
-	icon("crown", 16, P + 96, 3)
-	px.text("최고 서열 " + Game.RANKS[s.rank] if top else "%s → %s" % [Game.RANKS[s.rank], Game.RANKS[next]], 50, P + 90, 11, PAL.trim_hi, "left")
+	card(8, y, W - 16, 60, Color("5a7ac0"), Color("e6eefb"))
+	icon("crown", 16, y + 18, 3)
+	px.text("최고 서열 " + Game.RANKS[s.rank] if top else "%s → %s" % [Game.RANKS[s.rank], Game.RANKS[next]], 50, y + 12, 11, PAL.trim_hi, "left")
 	if not top:
-		px.text("조건: 최고 스테이지 %d (지금 %d)" % [Game.rank_req(next), s.bestStage], 50, P + 105, 11, PAL.good if s.bestStage >= Game.rank_req(next) else PAL.muted, "left", false)
-		px.text("보상: 모든 피해 x%s%s" % [Game.fmt(Game.tune("rankBonus")), " · 스킬 슬롯" if next <= 2 else ""], 50, P + 120, 11, PAL.gem, "left", false)
+		px.text("조건: 최고 %s (지금 %s)" % [Game.stage_label(Game.rank_req(next)), Game.stage_label(s.bestStage)], 50, y + 27, 11, PAL.good if s.bestStage >= Game.rank_req(next) else PAL.muted, "left", false)
+		px.text("보상: 모든 피해 x%s%s" % [Game.fmt(Game.tune("rankBonus")), " · 스킬 슬롯" if next <= 2 else ""], 50, y + 42, 11, PAL.gem, "left", false)
 	var ok_t: bool = not top and s.mode == "stage" and s.bestStage >= Game.rank_req(next)
 	button(_btn("trial"), "시험", "", ok_t, ok_t)
 	for sp in Game.SPIRITS:
 		var b := _btn("spirit:" + sp.id)
 		var lv := Game.spirit_lv(sp.id)
 		var on: bool = s.spirit == sp.id
-		card(b.x, b.y, b.w, b.h + 28, PAL.trim_hi if on else (PAL.trim if lv > 0 else Color("4a4040")), Color("3a2818") if on else PAL.leather_hi)
+		card(b.x, b.y, b.w, b.h + 28, PAL.trim_hi if on else (PAL.trim if lv > 0 else Color("6a6a88")), Color("fff1c8") if on else PAL.leather_hi)
 		px.sprite(sp.sprite, b.x + 18, b.y + 44, {"dark": lv == 0})
 		px.text(sp.name if lv > 0 else "???", b.x + 36, b.y + 12, 11, PAL.ink if lv > 0 else PAL.dim, "left")
 		px.text("Lv%d%s" % [lv, " · 장착" if on else ""] if lv > 0 else Game.RANKS[sp.rank] + "에 합류", b.x + 36, b.y + 26, 11, PAL.trim_hi if on else PAL.muted, "left", false)
@@ -930,7 +1084,7 @@ func _draw_adventure() -> void:
 			button(ub, "잠김", "", false, false)
 
 func _quest_row(y: float, title: String, sub: String, p: float, b: Dictionary, label: String, ok: bool, done: bool) -> void:
-	card(8, y - 2, W - 16, 30, Color("3a5a3a") if done else Color("5a4030"), Color("1e2a1e") if done else PAL.leather_hi)
+	card(8, y - 2, W - 16, 30, Color("5aa05a") if done else Color("b8a888"), Color("e4f4dc") if done else PAL.leather_hi)
 	px.text(title, 16, y + 7, 11, PAL.dim if done else PAL.ink, "left")
 	px.text(sub, 16, y + 20, 11, PAL.gem, "left", false)
 	if p >= 0: bar(214, y + 12, 54, 4, p, PAL.torch)
@@ -943,7 +1097,7 @@ func _draw_quests() -> void:
 		if not b.id.begins_with("qv:"): continue
 		var v: String = b.id.substr(3)
 		var on: bool = s.questView == v
-		card(b.x, b.y, b.w, b.h, PAL.trim_hi if on else Color("5a4030"), Color("5a2a14") if on else PAL.leather_hi)
+		card(b.x, b.y, b.w, b.h, PAL.trim if on else Color("b8a888"), Color("ffe9a6") if on else PAL.leather_hi)
 		px.text(b.label, b.x + b.w / 2, b.y + b.h / 2, 11, PAL.trim_hi if on else PAL.muted)
 	match s.questView:
 		"daily":
@@ -970,7 +1124,7 @@ func _draw_quests() -> void:
 				var y := P + 38 + (i / 4) * 72
 				var got := i < cur or (not can and i == cur - 1)
 				var today := can and i == cur
-				card(x, y, 82, 66, PAL.trim_hi if today else (Color("3a5a3a") if got else Color("5a4030")), Color("5a2a14") if today else (Color("1e2a1e") if got else PAL.leather_hi))
+				card(x, y, 82, 66, PAL.trim_hi if today else (Color("3a5a3a") if got else Color("b8a888")), Color("8a5a14") if today else (Color("1e2a1e") if got else PAL.leather_hi))
 				px.text("%d일째" % (i + 1), x + 41, y + 10, 11, PAL.trim_hi if today else PAL.muted)
 				var r: Dictionary = Game.ATTEND[i]
 				var key: String = r.keys()[0]
@@ -988,11 +1142,16 @@ func _draw_rebirth() -> void:
 	px.text("잿불 %d개 · 모든 피해·금화 x%s" % [s.embers, Game.fmt(Game.ember_mult())], W / 2, P + 58, 11, PAL.ember)
 	px.text("환생하면 스테이지·금화·레벨이 처음으로 돌아간다.", W / 2, P + 80, 11, PAL.muted, "center", false)
 	px.text("서열·별·장비·스킬·정령·재료는 그대로 남는다.", W / 2, P + 96, 11, PAL.muted, "center", false)
-	px.text("이번 행군 최고 스테이지 %d" % s.maxStage, W / 2, P + 118, 11, PAL.ink)
-	px.text("지금 환생하면 잿불 +%d  →  x%s" % [gain, Game.fmt(1 + (s.embers + gain) * Game.tune("emberBonus"))] if gain > 0 else "스테이지 %d에 닿으면 환생할 수 있다" % int(Game.tune("prestigeMinStage")), W / 2, P + 138, 11, PAL.torch_hi if gain > 0 else PAL.dim)
+	px.text("이번 행군 최고 %s" % Game.stage_label(s.maxStage), W / 2, P + 118, 11, PAL.ink)
+	px.text("지금 환생하면 잿불 +%d  →  x%s" % [gain, Game.fmt(1 + (s.embers + gain) * Game.tune("emberBonus"))] if gain > 0 else "%s에 닿으면 환생할 수 있다" % Game.stage_label(int(Game.tune("prestigeMinStage"))), W / 2, P + 138, 11, PAL.torch_hi if gain > 0 else PAL.dim)
 	button(_btn("rebirth"), "한 번 더 누르면 환생" if s.confirm > 0 else "환생하기", "", ok, ok)
 
 func _draw_away() -> void:
+	PAL = PAL_PANEL
+	_draw_away_body()
+	PAL = PAL_DARK
+
+func _draw_away_body() -> void:
 	var a = Game.state.away
 	if a == null: return
 	_shade(0.78)
