@@ -1,4 +1,4 @@
-## The one scene of 어비스 키우기 (Raise Abyss): draws the road, the party and the panels at
+## The one scene of 검만 휘둘렀더니, 마왕을 베었다?!: draws the road, the party and the panels at
 ## 360x640 real pixels, turns taps and keys into requests to `Game`, plays the
 ## sounds `Game` asks for, and saves on Android pause, back and close.
 ## Rules live in src/core/game_state.gd; this script only reads them.
@@ -526,8 +526,9 @@ func bar(x: float, y: float, w: float, h: float, p: float, c: Color, back: Color
 ## The title: the mouth of the abyss in a dungeon wall. Stone bricks, a gate with the
 ## abyss glowing inside, stairs going down, wall torches, hanging chains, the hero at the edge.
 ## The game's name on the title plate and its ribbon. One place to change it.
-const GAME_TITLE := "어비스 키우기"
-const GAME_SUB := "RAISE ABYSS"
+## Two lines on the plate; GAME_SHORT is the nickname on the ribbon.
+const GAME_TITLE := ["검만 휘둘렀더니,", "마왕을 베었다?!"]
+const GAME_SUB := "검마베"
 
 ## The title: the party on a grassy cliff at sunset, the demon castle across the valley,
 ## the name on a cream plate with gold trim, and the call to start on a cream panel below.
@@ -554,11 +555,13 @@ func _draw_title() -> void:
 	px.sprite("knight", 226, feet + bob * 0)
 	px.sprite("spirit_fire", 268, 338 + roundi(sin(t * 3) * 3))
 	# the name plate
-	px.nine("ui_panel", 26, 26, W - 52, 92)
+	px.nine("ui_panel", 16, 22, W - 32, 104)
 	var glow := 0.35 + sin(t * 2.5) * 0.15
-	px.text(GAME_TITLE, W / 2 + 2, 66, 40, Color(PAL_PANEL.trim, glow))
-	px.text(GAME_TITLE, W / 2, 64, 40, PAL_PANEL.ink)
-	ribbon(W / 2, 108, 150, GAME_SUB)
+	px.text(GAME_TITLE[0], W / 2 + 1, 47, 20, Color(PAL_PANEL.trim, glow))
+	px.text(GAME_TITLE[0], W / 2, 46, 20, PAL_PANEL.muted)
+	px.text(GAME_TITLE[1], W / 2 + 2, 84, 40, Color(PAL_PANEL.trim, glow))
+	px.text(GAME_TITLE[1], W / 2, 82, 40, PAL_PANEL.ink)
+	ribbon(W / 2, 116, 90, GAME_SUB)
 	# the call to start
 	px.nine("ui_panel", 0, 404, W, H - 404)
 	var a: float = 0.6 + sin(t * 4) * 0.4
@@ -614,7 +617,9 @@ func _draw_field() -> void:
 		var an: float = s.anim[id]
 		var x := hero_x(id)
 		var y := gy
-		px.sprite(id, x, y, _motion(id, an, t))
+		var spr := Game.hero_sprite(id)
+		if Game.costume_tier(id) == 2: _aura(x, y, t, id)
+		px.sprite(spr, x, y, _motion(spr, an, t))
 		var st := int(s.stars[id])
 		if st > 0: stars(roundf(x - st * 3), y - 72, st)
 		if id == "cleric" and an > 0: px.rect(hero_x(id) - 14, gy - 76, 28, 3, Color(PAL.holy, an / 0.4 * 0.6))
@@ -727,6 +732,15 @@ func _tap_ring(f: Dictionary) -> void:
 	px.line(v.x - sl, v.y + sl * 0.5, v.x + sl, v.y - sl * 0.5, 1, Color(1, 0.95, 0.8, a))
 	px.line(v.x - sl * 0.6, v.y + sl * 0.8, v.x + sl * 0.8, v.y - sl * 0.2, 1, Color(1, 1, 1, a * 0.7))
 
+## The top costume's aura: a soft glow at the feet and motes rising around the hero.
+func _aura(x: float, y: float, t: float, id: String) -> void:
+	var c: Color = {"knight": Color("ffd45a"), "archer": Color("c8e0ff"), "cleric": Color("e0b0ff"), "pyro": Color("ff6a8a")}[id]
+	px.disc(x, y - 2, 18, Color(c, 0.14 + 0.06 * sin(t * 3.0)))
+	for i in 6:
+		var p := fposmod(t * 0.7 + i / 6.0, 1.0)
+		var ax := x + sin(i * 2.4 + t) * 16.0
+		px.rect(ax, y - 6 - p * 60.0, 2, 2, Color(c, 1.0 - p))
+
 ## The ultimate gauge under a hero's feet; full, it pulses and a gold mark floats over the head.
 func _ult_gauge(id: String, x: float, y: float, t: float) -> void:
 	var g: float = Game.state.ult[id]
@@ -753,7 +767,7 @@ func _draw_cutin() -> void:
 	px.rect(x, y, W, 2, Color(PAL_DARK.trim_hi, fade)); px.rect(x, y + 62, W, 2, Color(PAL_DARK.trim_hi, fade))
 	for k in 6: px.rect(x + fposmod(t * 900.0 + k * 70.0, W + 60) - 60, y + 10 + k * 8, 40, 1, Color(1, 1, 1, 0.25 * fade))
 	px.rect(x + 18, y + 10, 44, 44, Color(PAL_DARK.trim, fade))
-	var face := px.texture(c.id + "_face")
+	var face := px.texture(Game.hero_sprite(c.id) + "_face")
 	if face != null: draw_texture_rect(face, Rect2(x + 20, y + 12, 40, 40), false, Color(1, 1, 1, fade))
 	var u: Dictionary = Game.ULTS[c.id]
 	px.text_outlined(u.name, x + 74, y + 24, 20, Color(PAL_DARK.trim_hi, fade), "left")
@@ -931,9 +945,12 @@ func _draw_party() -> void:
 		var lv: int = s.lv[h.id]
 		card(6, y + 4, W - 12, 52)
 		card(10, y + 8, 44, 44, PAL.trim, Color("222446"))
-		px.portrait(h.id, 12, y + 10, lv == 0)
+		px.portrait(Game.hero_sprite(h.id), 12, y + 10, lv == 0)
 		px.text(h.name, 60, y + 16, 11, PAL.ink if lv > 0 else PAL.muted, "left")
-		stars(60 + px.text_width(h.name, 11) + 4, y + 13, int(s.stars[h.id]))
+		var nst := int(s.stars[h.id])
+		stars(60 + px.text_width(h.name, 11) + 4, y + 13, nst)
+		if Game.costume_tier(h.id) > 0:
+			px.text(Game.COSTUMES[h.id][Game.costume_tier(h.id)], 60 + px.text_width(h.name, 11) + 10 + nst * 6, y + 16, 11, PAL.soul, "left", false)
 		var sub: String
 		if lv == 0: sub = "%s · +%s/초" % [h.role, Game.fmt(Game.hero_dps(h, 1))]
 		elif h.id == "knight" and lv < Game.tune("autoUnlockLevel"): sub = "Lv%d · 탭 %s · Lv%d부터 자동" % [lv, Game.fmt(Game.tap_damage()), int(Game.tune("autoUnlockLevel"))]

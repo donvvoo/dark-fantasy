@@ -39,6 +39,13 @@ func _run() -> void:
 		main._tap(Vector2(250, 230))
 		await _wait(3)
 	await _shot("hits")
+	game.state.lv.pyro = max(1, game.state.lv.pyro)
+	game.state.stars = {"knight": 4, "archer": 2, "cleric": 4, "pyro": 2}
+	await _wait(40)
+	await _shot("costumes")
+	game.state.stars = {"knight": 2, "archer": 4, "cleric": 2, "pyro": 4}
+	await _wait(40)
+	await _shot("costumes2")
 	if "anim" in OS.get_cmdline_user_args():
 		game.state.lv.pyro = 1
 		for i in 10:

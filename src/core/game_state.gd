@@ -83,6 +83,14 @@ const GEAR_NAMES := {
 	"armor": ["누더기 사슬갑옷", "순례자의 흉갑", "흑철 판금", "잿불 성갑"],
 }
 const MILESTONES := [25, 50, 100, 200, 400]
+## Evolution costumes: index 0 is the starting outfit, 1 from costumeStars1 stars, 2 from costumeStars2.
+## Sprites are <id>_t1 / <id>_t2 (tools/charmaker/costume.py recolours the outfit only).
+const COSTUMES := {
+	"knight": ["기본 갑옷", "백은 기사", "흑금 성기사"],
+	"archer": ["숲의 망토", "가을 숲 사수", "달빛 숲의 사수"],
+	"cleric": ["순백의 법의", "벚꽃 사제", "성광의 대사제"],
+	"pyro": ["밤하늘 로브", "별빛 마도사", "심홍 대마법사"],
+}
 ## Each hero's ultimate: the gauge fills as the hero attacks; full, it fires on a tap or by itself under AUTO.
 const ULTS := {
 	"knight": {"name": "천공 대검", "desc": "파티 피해 x%s 일격"},
@@ -283,6 +291,14 @@ func kill_gold(s: int, boss: bool) -> float:
 func embers_for(max_stage: int) -> int:
 	if max_stage < tune("prestigeMinStage"): return 0
 	return int(floor(pow(max_stage / tune("emberDiv"), tune("emberPow"))))
+
+func costume_tier(id: String) -> int:
+	var st := int(state.stars.get(id, 0))
+	return 2 if st >= tune("costumeStars2") else (1 if st >= tune("costumeStars1") else 0)
+## The sprite name for a hero in its current costume, e.g. "knight_t1".
+func hero_sprite(id: String) -> String:
+	var t := costume_tier(id)
+	return id if t == 0 else "%s_t%d" % [id, t]
 
 func evo_need(id: String) -> Dictionary:
 	var s: int = int(state.stars.get(id, 0)) + 1
@@ -710,9 +726,12 @@ func evolve(i: int) -> void:
 		sfx("deny")
 		return
 	var n := evo_need(h.id)
+	var before := costume_tier(h.id)
 	state.souls -= n.souls
 	state.stars[h.id] = n.star
-	popup(h.name + " 진화!", ["별 %d개 · 피해 x%s" % [n.star, fmt(star_mult(h.id))]], C_SOUL)
+	var lines := ["별 %d개 · 피해 x%s" % [n.star, fmt(star_mult(h.id))]]
+	if costume_tier(h.id) != before: lines.append("새 의상: " + COSTUMES[h.id][costume_tier(h.id)])
+	popup(h.name + " 진화!", lines, C_SOUL)
 	sfx("evolve")
 
 # ---- Skills --------------------------------------------------------------------------------

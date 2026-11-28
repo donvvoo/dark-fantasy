@@ -124,6 +124,8 @@
   "towerHpMult": 5,
   "towerSouls": 3,
   "towerStones": 15,
+  "costumeStars1": 2,
+  "costumeStars2": 4,
   "hitstopTap": 0.03,
   "hitstopCrit": 0.05,
   "hitstopKill": 0.06,
