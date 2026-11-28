@@ -187,5 +187,7 @@
   "shardBoss": 3,
   "shardAbyssStep": 10,
   "shardTower": 1,
-  "shardWday": 2
+  "shardWday": 2,
+  "knightCostumeRank1": 1,
+  "knightCostumeRank2": 2
 }

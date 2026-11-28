@@ -60,10 +60,10 @@ func _run() -> void:
 		await _wait(3)
 	await _shot("hits")
 	game.state.lv.pyro = max(1, game.state.lv.pyro)
-	game.state.stars = {"knight": 4, "archer": 2, "cleric": 4, "pyro": 2}
+	game.state.stars = {"knight": 4, "archer": 2, "cleric": 4, "pyro": 2}; game.state.rank = 2
 	await _wait(40)
 	await _shot("costumes")
-	game.state.stars = {"knight": 2, "archer": 4, "cleric": 2, "pyro": 4}
+	game.state.stars = {"knight": 2, "archer": 4, "cleric": 2, "pyro": 4}; game.state.rank = 1
 	await _wait(40)
 	await _shot("costumes2")
 	if "anim" in OS.get_cmdline_user_args():
@@ -81,7 +81,9 @@ func _run() -> void:
 		game.state.tab = tab
 		await _shot(tab)
 	game.state.tab = "adv"; game.state.advView = "rank"
+	game.state.rank = 1
 	await _shot("adv-rank")
+	game.state.rank = 3
 	game.state.bestStage = 35
 	game.state.exped = {"patrol": game.now() - 5.0, "herbs": game.now() + 5400.0}
 	game.state.advView = "exped"

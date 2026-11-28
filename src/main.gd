@@ -1363,7 +1363,8 @@ func _draw_rank(y: float) -> void:
 	px.text("최고 서열 " + Game.RANKS[s.rank] if top else "%s → %s" % [Game.RANKS[s.rank], Game.RANKS[next]], 50, y + 12, 11, PAL.trim_hi, "left")
 	if not top:
 		px.text("조건: 최고 %s (지금 %s)" % [Game.stage_label(Game.rank_req(next)), Game.stage_label(s.bestStage)], 50, y + 27, 11, PAL.good if s.bestStage >= Game.rank_req(next) else PAL.muted, "left", false)
-		px.text("보상: 모든 피해 x%s%s" % [Game.fmt(Game.tune("rankBonus")), " · 스킬 슬롯" if next <= 2 else ""], 50, y + 42, 11, PAL.gem, "left", false)
+		var outfit: bool = next == int(Game.tune("knightCostumeRank1")) or next == int(Game.tune("knightCostumeRank2"))
+		px.text("보상: 피해 x%s%s%s" % [Game.fmt(Game.tune("rankBonus")), " · 슬롯" if next <= 2 else "", " · 카인 새 의상" if outfit else ""], 50, y + 42, 11, PAL.gem, "left", false)
 	var ok_t: bool = not top and s.mode == "stage" and s.bestStage >= Game.rank_req(next)
 	button(_btn("trial"), "시험", "", ok_t, ok_t)
 	for sp in Game.SPIRITS:

@@ -485,7 +485,12 @@ func hatch() -> void:
 func set_pet(id: String) -> void:
 	if pet_lv(id) > 0: state.pet = id
 
+## Kain's outfit follows his promotions (village lad -> apprentice -> royal knight);
+## the others follow their stars. Example: rank 1 (종자) -> knight tier 1.
 func costume_tier(id: String) -> int:
+	if id == "knight":
+		var r: int = state.rank
+		return 2 if r >= tune("knightCostumeRank2") else (1 if r >= tune("knightCostumeRank1") else 0)
 	var st := int(state.stars.get(id, 0))
 	return 2 if st >= tune("costumeStars2") else (1 if st >= tune("costumeStars1") else 0)
 ## The sprite name for a hero in its current costume, e.g. "knight_t1".
@@ -834,6 +839,7 @@ func start_trial() -> void:
 	sfx("trial")
 
 func win_trial() -> void:
+	var outfit := costume_tier("knight")
 	state.rank += 1
 	leave_mode(true)
 	var lines := ["모든 피해 x%s" % fmt(tune("rankBonus"))]
@@ -843,6 +849,7 @@ func win_trial() -> void:
 			state.spiritLv[sp.id] = max(1, spirit_lv(sp.id))
 			if state.spirit == null: state.spirit = sp.id
 			lines.append(sp.name + " 합류")
+	if costume_tier("knight") != outfit: lines.append("카인 새 의상: " + COSTUMES.knight[costume_tier("knight")])
 	popup("승급! " + RANKS[state.rank], lines, C_TRIM_HI)
 	sfx("rankup")
 
