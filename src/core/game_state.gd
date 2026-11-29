@@ -409,7 +409,9 @@ func embers_for(max_stage: int) -> int:
 
 # ---- Expeditions (real time, so they run while the game is closed) ----------------------
 
-func now() -> float: return Time.get_unix_time_from_system()
+## Seconds added to the real clock. 0 in the game; balance simulations fast-forward with it.
+var clock_skew := 0.0
+func now() -> float: return Time.get_unix_time_from_system() + clock_skew
 func exped_by_id(id: String) -> Dictionary:
 	for e in EXPEDS:
 		if e.id == id: return e
@@ -1160,7 +1162,7 @@ func rebirth() -> void:
 
 ## Calendar day from the device clock: the only real-time read in the rules.
 func today() -> String:
-	var d := Time.get_date_dict_from_system()
+	var d := Time.get_date_dict_from_system() if clock_skew == 0.0 else Time.get_date_dict_from_unix_time(int(now()))
 	return "%d-%d-%d" % [d.year, d.month, d.day]
 
 func check_day() -> void:
