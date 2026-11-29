@@ -99,6 +99,7 @@ func _ready() -> void:
 	Game.sound.connect(_play)
 	Game.results_reached.connect(func(): scene = "results")
 	_build_sounds()
+	_load_settings()
 
 func _notification(what: int) -> void:
 	match what:
@@ -110,6 +111,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			# Android back: play pauses, pause saves and quits, other screens step back.
 			if scene == "play": scene = "pause"
+			elif scene == "pause" and settings_view != "main": settings_view = "main"
 			elif scene == "pause":
 				Game.save()
 				get_tree().quit()
@@ -124,6 +126,9 @@ func _process(delta: float) -> void:
 
 func _update(dt: float) -> void:
 	_update_bgm(dt)
+	if reset_confirm > 0: reset_confirm -= dt
+	if scene == "play" and Game.state.hitstop >= Game.tune("hitstopUlt") and last_stop < Game.tune("hitstopUlt"): _buzz(40)
+	if scene == "play": last_stop = Game.state.hitstop
 	if toast.has("t"):
 		toast.t -= dt
 		if toast.t <= 0: toast = {}
@@ -163,7 +168,7 @@ func _tap(p: Vector2) -> void:
 			elif not Game.continue_save(): Game.reset()
 			scene = "play"
 			_play("click")
-		"pause": scene = "play"
+		"pause": _settings_tap(p)
 		"map": scene = "play"
 		"comic": _comic_tap(p)
 		"results": scene = "play"
@@ -181,7 +186,7 @@ func _tap(p: Vector2) -> void:
 func _key(k: int) -> void:
 	if scene != "play":
 		if k in [KEY_ENTER, KEY_SPACE]: _tap(Vector2(W / 2, 300))
-		elif k == KEY_P and scene == "pause": scene = "play"
+		elif k in [KEY_P, KEY_ESCAPE] and scene == "pause": scene = "play"
 		return
 	var s := Game.state
 	if s.away != null:
@@ -227,7 +232,9 @@ func _press(id: String) -> void:
 		"pause": scene = "pause"
 		"map": scene = "map"
 		"ult": Game.fire_ult(v, enemy_x())
-		"mute": muted = not muted
+		"mute":
+			muted = not muted
+			_save_settings()
 		"boss": Game.challenge_boss()
 		"leave": Game.leave_mode(false)
 		"tutok": Game.tut_ack()
@@ -374,6 +381,7 @@ func _tut_target(st: Dictionary) -> Rect2:
 		"bossbar": return Rect2(4, FIELD_B + 2, W - 8, 14)
 	if id.begins_with("buy:") and s.tab != "party": id = "tab:party"
 	elif id == "equip" and s.tab != "gear": id = "tab:gear"
+	elif id == "rebirth" and s.tab != "rebirth": id = "tab:rebirth"
 	elif id == "dungeon":
 		if s.tab != "adv": id = "tab:adv"
 		elif s.get("advView", "dungeon") != "dungeon": id = "av:dungeon"
@@ -486,11 +494,142 @@ func _build_sounds() -> void:
 	bgm.volume_db = BGM_DB
 	add_child(bgm)
 
+# ---- Settings (kept in user://settings.cfg, apart from the save, so a save reset keeps them) ----
+
+const SETTINGS_PATH := "user://settings.cfg"
+const COMIC_TITLES := {"intro": "프롤로그", "join_archer": "리라 합류", "join_cleric": "엘린 합류", "join_pyro": "노아 합류",
+	"boss1": "1장 보스", "down1": "1장 결말", "boss2": "2장 보스", "down2": "2장 결말", "boss3": "3장 보스", "down3": "3장 결말",
+	"boss4": "4장 보스", "down4": "4장 결말", "boss5": "마왕 등장", "down5": "마왕을 베다"}
+## Volumes 0-10, vibration on boss kills and ultimates.
+var bgm_vol := 7
+var sfx_vol := 8
+var vibrate := true
+var settings_view := "main"   # "main" or "comics"
+var reset_confirm := 0.0      # seconds left to tap "reset" a second time
+
+func _bgm_db() -> float: return BGM_DB + linear_to_db(maxf(bgm_vol, 0.01) / 10.0)
+
+func _load_settings() -> void:
+	var c := ConfigFile.new()
+	if c.load(SETTINGS_PATH) != OK: return
+	bgm_vol = int(c.get_value("audio", "bgm", bgm_vol))
+	sfx_vol = int(c.get_value("audio", "sfx", sfx_vol))
+	muted = bool(c.get_value("audio", "muted", muted))
+	vibrate = bool(c.get_value("feel", "vibrate", vibrate))
+
+func _save_settings() -> void:
+	var c := ConfigFile.new()
+	c.set_value("audio", "bgm", bgm_vol)
+	c.set_value("audio", "sfx", sfx_vol)
+	c.set_value("audio", "muted", muted)
+	c.set_value("feel", "vibrate", vibrate)
+	c.save(SETTINGS_PATH)
+
+## A short buzz on phones when vibration is on (boss kills, ultimates).
+func _buzz(ms: int) -> void:
+	if vibrate and OS.has_feature("mobile"): Input.vibrate_handheld(ms)
+
+## The settings window's buttons (the pause screen).
+func settings_buttons() -> Array:
+	var b := []
+	if settings_view == "comics":
+		var ids: Array = COMIC_TITLES.keys()
+		for i in ids.size():
+			b.append({"id": "sc:" + ids[i], "x": 40 + (i % 2) * 144, "y": 136 + (i / 2) * 44, "w": 136, "h": 38})
+		b.append({"id": "sback", "x": 100, "y": 464, "w": 160, "h": 40})
+		return b
+	for i in 2:
+		var y := 152 + i * 50
+		b.append({"id": "vol-:" + ["bgm", "sfx"][i], "x": 170, "y": y, "w": 36, "h": 34})
+		b.append({"id": "vol+:" + ["bgm", "sfx"][i], "x": 286, "y": y, "w": 36, "h": 34})
+	b.append({"id": "vib", "x": 170, "y": 252, "w": 152, "h": 34})
+	b.append({"id": "stut", "x": 40, "y": 306, "w": 280, "h": 36})
+	b.append({"id": "scomics", "x": 40, "y": 350, "w": 280, "h": 36})
+	b.append({"id": "sreset", "x": 40, "y": 394, "w": 280, "h": 36})
+	b.append({"id": "sresume", "x": 80, "y": 456, "w": 200, "h": 44})
+	return b
+
+func _settings_tap(p: Vector2) -> void:
+	for b in settings_buttons():
+		if not Rect2(b.x, b.y, b.w, b.h).has_point(p): continue
+		var parts: PackedStringArray = String(b.id).split(":")
+		var v := parts[1] if parts.size() > 1 else ""
+		match parts[0]:
+			"vol-", "vol+":
+				var d := -1 if parts[0] == "vol-" else 1
+				if v == "bgm": bgm_vol = clampi(bgm_vol + d, 0, 10)
+				else: sfx_vol = clampi(sfx_vol + d, 0, 10)
+				if muted: muted = false
+			"vib":
+				vibrate = not vibrate
+				_buzz(60)
+			"stut":
+				Game.state.tut = 0
+				Game.tut_advance()
+				Game.toast("튜토리얼을 다시 켰다 · 남은 안내가 순서대로 나온다", Game.C_TRIM_HI)
+			"scomics": settings_view = "comics"
+			"sback": settings_view = "main"
+			"sc":
+				if Game.state.story.has(v):
+					settings_view = "main"
+					_open_comic(v)
+					return
+			"sreset":
+				if reset_confirm <= 0.0:
+					reset_confirm = 3.0
+				else:
+					reset_confirm = 0.0
+					Game.reset()
+					Game.save()
+					settings_view = "main"
+					scene = "title"
+			"sresume":
+				settings_view = "main"
+				scene = "play"
+		_save_settings()
+		_play("click")
+		return
+
+func _draw_settings() -> void:
+	wood_frame(24, 84, W - 48, 450, PAL_PANEL.leather)
+	ribbon(W / 2, 98, 150, "만화 다시 보기" if settings_view == "comics" else "설정")
+	var bs := settings_buttons()
+	var by := func(id: String) -> Dictionary:
+		for b in bs:
+			if b.id == id: return b
+		return {}
+	if settings_view == "comics":
+		for b in bs:
+			if not String(b.id).begins_with("sc:"): continue
+			var id := String(b.id).substr(3)
+			var seen: bool = Game.state.story.has(id)
+			button(b, COMIC_TITLES[id] if seen else "???", "", seen, false)
+		button(by.call("sback"), "돌아가기", "", true, true)
+		px.text("본 만화만 다시 볼 수 있다", W / 2, 520, 11, PAL.muted, "center", false)
+		return
+	for i in 2:
+		var y := 152 + i * 50
+		var v := bgm_vol if i == 0 else sfx_vol
+		px.text(["배경음악", "효과음"][i], 44, y + 17, 11, PAL.ink, "left")
+		button(by.call("vol-:" + ["bgm", "sfx"][i]), "-", "", v > 0, false)
+		button(by.call("vol+:" + ["bgm", "sfx"][i]), "+", "", v < 10, false)
+		for k in 10:   # ten pips
+			px.rect(212 + k * 7, y + 9, 5, 16, (PAL.trim if k < v else Color("d8ccb0")) if not muted else Color("d8ccb0"))
+	px.text("진동", 44, 269, 11, PAL.ink, "left")
+	button(by.call("vib"), "켜짐" if vibrate else "꺼짐", "", true, vibrate)
+	button(by.call("stut"), "튜토리얼 다시 보기", "", true, false)
+	button(by.call("scomics"), "만화 다시 보기", "", true, false)
+	button(by.call("sreset"), "한 번 더 누르면 처음부터!" if reset_confirm > 0 else "저장 초기화 (처음부터)", "", true, reset_confirm > 0)
+	button(by.call("sresume"), "계속하기", "", true, true)
+	if muted: px.text("음소거 중 · 볼륨을 바꾸면 풀린다", W / 2, 140, 11, PAL.threat, "center", false)
+	px.text("v" + str(ProjectSettings.get_setting("application/config/version", "0.1.0")) + " · 뒤로 가기: 저장 후 종료", W / 2, 518, 11, PAL.muted, "center", false)
+
 # ---- Background music -----------------------------------------------------------------------
 
 var bgm: AudioStreamPlayer
 var bgm_name := ""
 var bgm_fade := 0.0
+var last_stop := 0.0          # hit stop last frame (a new big one buzzes the phone)
 
 ## Which track fits the screen now: title, a boss fight, a side mode, the dark castle and abyss, or the field.
 func _bgm_wanted() -> String:
@@ -506,7 +645,7 @@ func _update_bgm(dt: float) -> void:
 	var want := _bgm_wanted()
 	if want != bgm_name:
 		bgm_fade += dt
-		bgm.volume_db = BGM_DB - 40.0 * minf(bgm_fade / 0.5, 1.0)
+		bgm.volume_db = _bgm_db() - 40.0 * minf(bgm_fade / 0.5, 1.0)
 		if bgm_fade >= 0.5 or not bgm.playing:
 			bgm_fade = 0.0
 			bgm_name = want
@@ -516,10 +655,11 @@ func _update_bgm(dt: float) -> void:
 			if st != null:
 				if "loop" in st: st.loop = true
 				bgm.stream = st
-				bgm.volume_db = BGM_DB
+				bgm.volume_db = _bgm_db()
 				bgm.play()
 			else: bgm.stop()
-	bgm.stream_paused = muted
+	bgm.stream_paused = muted or bgm_vol <= 0
+	if want == bgm_name and bgm.playing: bgm.volume_db = _bgm_db()
 
 func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
 	var rate := 22050
@@ -544,10 +684,11 @@ func _tone(freq: float, dur: float, wave: String, vol: float) -> AudioStreamWAV:
 	return s
 
 func _play(name: String) -> void:
-	if muted or not sounds.has(name): return
+	if muted or sfx_vol <= 0 or not sounds.has(name): return
 	for p in players:
 		if not p.playing:
 			p.stream = sounds[name]
+			p.volume_db = linear_to_db(sfx_vol / 10.0)
 			p.play()
 			return
 
@@ -561,9 +702,9 @@ func _draw() -> void:
 		"pause":
 			_draw_play()
 			_shade(0.7)
-			wood_frame(50, H / 2 - 50, W - 100, 90, PAL.leather)
-			px.text("일시정지", W / 2, H / 2 - 14, 20, PAL_PANEL.ink)
-			px.text("탭하면 계속 · 뒤로 가기 한 번 더: 저장 후 종료", W / 2, H / 2 + 18, 11, PAL_PANEL.muted)
+			PAL = PAL_PANEL
+			_draw_settings()
+			PAL = PAL_DARK
 		"map":
 			_draw_play()
 			_shade(0.6)
@@ -905,7 +1046,7 @@ func _draw_results_body() -> void:
 	var s := Game.state
 	wood_frame(24, 170, W - 48, 230)
 	flame(W / 2, 214, 3)
-	ribbon(W / 2, 248, 220, "잿불의 군주가 쓰러졌다")
+	ribbon(W / 2, 248, 220, "마왕을 베었다!")
 	px.text("걸린 시간 %s · 환생 %d회" % [Game.fmt_time(s.playTime), s.rebirths], W / 2, 290, 11, PAL.ink, "center", false)
 	px.text("잿불 %d개 · 서열 %s · 최고 %s" % [s.embers, Game.RANKS[s.rank], Game.stage_label(s.bestStage)], W / 2, 310, 11, PAL.ink, "center", false)
 	px.text("행군은 계속된다. 탭해서 계속", W / 2, 360, 11, PAL.muted)

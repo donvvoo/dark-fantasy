@@ -26,7 +26,7 @@ func _initialize() -> void:
 	g.load_balance()
 	for a in args.slice(3):
 		if "=" in a: g.balance[a.get_slice("=", 0)] = float(a.get_slice("=", 1))
-	g.rng.seed = 12345
+	g.rng.seed = int(g.balance.get("simSeed", 12345))   # simSeed=N on the command line varies the luck
 	g.state = g.fresh_run()
 	g.state.tut = 99
 	g.spawn_enemy(true)

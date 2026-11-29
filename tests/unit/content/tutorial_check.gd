@@ -38,6 +38,17 @@ func _initialize() -> void:
 	g.state.gear.weapon = g.make_item("weapon", 0)
 	g.tut_advance()
 	check(g.tut_step().id == "dungeon", "boss kill and equipped gear skip ahead to dungeon")
+	g.state.stats.dungeons = 1
+	g.tut_advance()
+	check(g.tut_step().id == "rebirth", "dungeon done -> rebirth hint")
+	g.state.mode = "stage"; g.state.farming = false; g.state.maxStage = 45
+	check(not g.tut_when("rebirth"), "rebirth hint waits until the party is stuck")
+	g.state.farming = true
+	check(g.tut_when("rebirth"), "stuck farming past tutRebirthStage -> rebirth hint")
+	g.state.rebirths = 1
+	g.tut_advance()
+	check(g.tut_step().is_empty(), "first rebirth ends the tutorial")
+	g.state.tut = 0
 	g.tut_skip()
 	check(g.tut_step().is_empty(), "skip ends the tutorial")
 	# a returning player who did everything already passes straight through

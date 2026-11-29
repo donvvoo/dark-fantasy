@@ -75,10 +75,10 @@ func _run() -> void:
 		await _wait(3)
 	await _shot("hits")
 	game.state.lv.pyro = max(1, game.state.lv.pyro)
-	game.state.stars = {"knight": 4, "archer": 2, "cleric": 4, "pyro": 2}; game.state.rank = 2
+	game.state.stars = {"knight": 4, "archer": 2, "cleric": 4, "pyro": 2}; game.state.rank = 4
 	await _wait(40)
 	await _shot("costumes")
-	game.state.stars = {"knight": 2, "archer": 4, "cleric": 2, "pyro": 4}; game.state.rank = 1
+	game.state.stars = {"knight": 2, "archer": 4, "cleric": 2, "pyro": 4}; game.state.rank = 3
 	await _wait(40)
 	await _shot("costumes2")
 	if "anim" in OS.get_cmdline_user_args():
@@ -96,7 +96,7 @@ func _run() -> void:
 		game.state.tab = tab
 		await _shot(tab)
 	game.state.tab = "adv"; game.state.advView = "rank"
-	game.state.rank = 1
+	game.state.rank = 2
 	await _shot("adv-rank")
 	game.state.rank = 3
 	game.state.bestStage = 35
@@ -130,6 +130,16 @@ func _run() -> void:
 		game.state.enemy = null; game.spawn_enemy(true)
 		await _wait(30)
 		await _shot(z[1])
+	main.scene = "pause"
+	await _shot("settings")
+	main.reset_confirm = 2.0
+	await _shot("settings-reset")
+	main.reset_confirm = 0.0
+	game.state.story = ["intro", "join_archer", "join_cleric", "boss1", "down1"]
+	main.settings_view = "comics"
+	await _shot("settings-comics")
+	main.settings_view = "main"
+	main.scene = "play"
 	main.fade = {"t": 0.4}
 	await _shot("fade-mid")
 	main.fade = {}

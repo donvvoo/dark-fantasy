@@ -150,6 +150,7 @@ const TUTORIAL := [
 	{"id": "boss", "who": "archer", "target": "bossbar", "ack": true, "say": "보스야! 빨간 시간 막대가 닳기 전에 잡자.\n못 잡으면 강해져서 다시 도전!"},
 	{"id": "gear", "who": "archer", "target": "equip", "say": "장비가 떨어졌어!\n장비 탭에서 [장착]해 봐."},
 	{"id": "dungeon", "who": "knight", "target": "dungeon", "say": "열쇠가 있다! 모험 탭의 지하묘지에서\n강화석을 캐 오자. 장작보다 무겁겠지…"},
+	{"id": "rebirth", "who": "cleric", "target": "rebirth", "say": "보스가 너무 세다면… 환생해 봐요!\n잿불을 모으면 더 강하게 다시 시작해요."},
 ]
 
 ## Chapter names, one backdrop zone each; the last entry is the endless abyss past the demon king.
@@ -616,6 +617,7 @@ func tut_when(id: String) -> bool:
 		"boss": return s.mode == "stage" and s.enemy != null and s.enemy.boss
 		"gear": return s.drop != null
 		"dungeon": return s.mode == "stage" and s.keys > 0 and int(s.stats.bossKills) > 0
+		"rebirth": return s.mode == "stage" and s.farming and s.maxStage >= int(tune("tutRebirthStage")) and embers_for(s.maxStage) > 0
 	return true
 
 ## Whether a step is finished.
@@ -630,6 +632,7 @@ func tut_done(id: String) -> bool:
 		"boss": return int(s.stats.bossKills) > 0
 		"gear": return s.gear.weapon != null or s.gear.armor != null
 		"dungeon": return int(s.stats.dungeons) > 0
+		"rebirth": return int(s.rebirths) > 0
 	return true
 
 ## Moves past every finished step (a returning player skips through at once).
@@ -699,7 +702,7 @@ func kill_enemy(at_x: float) -> void:
 		state.scrolls += 1
 		state.keys = mini(int(tune("keysMax")), state.keys + 1)
 		toast("%s 처치! 영혼석 +%d · 유물 조각 +%d · 열쇠 +1" % [e.kind.name, souls, shards], C_TORCH_HI)
-		if state.stage >= tune("goalStage") and not state.beatGoal:
+		if state.stage >= last_story_stage() and not state.beatGoal:   # the demon king falls: the ending screen
 			state.beatGoal = true
 			results_pending = 1.2
 		var won: int = state.stage

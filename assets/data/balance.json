@@ -8,14 +8,13 @@
   "bossHpMult": 12,
   "bossHpMultStep": 1,
   "bossTime": 30,
-  "goalStage": 30,
   "enemyWalkIn": 0.45,
   "marchTime": 0.5,
   "goldRatio": 0.3,
   "bossGoldMult": 5,
   "tapBase": 2,
   "tapPerLevel": 1,
-  "tapDpsShare": 0.05,
+  "tapDpsShare": 0.15,
   "autoUnlockLevel": 3,
   "costGrowth": 1.075,
   "knightCost": 5,
@@ -188,8 +187,9 @@
   "shardAbyssStep": 10,
   "shardTower": 1,
   "shardWday": 2,
-  "knightCostumeRank1": 1,
-  "knightCostumeRank2": 2,
+  "knightCostumeRank1": 3,
+  "knightCostumeRank2": 4,
   "tutTaps": 5,
-  "tutKnightLv": 3
+  "tutKnightLv": 3,
+  "tutRebirthStage": 40
 }
