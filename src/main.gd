@@ -100,6 +100,7 @@ func _ready() -> void:
 	Game.results_reached.connect(func(): scene = "results")
 	_build_sounds()
 	_load_settings()
+	_load_fx()
 
 func _notification(what: int) -> void:
 	match what:
@@ -1121,6 +1122,7 @@ func _draw_field() -> void:
 				flame(x, y)
 	for f in s.fx: _draw_fx(f, gy)
 	for im in s.impacts: _impact(im, gy)
+	for v in s.vfx: _vfx(v, gy)
 	for p in s.sparks:
 		if p.get("slash", false):
 			var a: float = 1.0 - p.t / 0.2
@@ -1217,6 +1219,29 @@ func _ult_gauge(id: String, x: float, y: float, t: float) -> void:
 		px.disc(x, by, 8, Color(1, 0.9, 0.5, 0.35))
 		px.rect(x - 5, by - 5, 10, 10, PAL_DARK.black); px.rect(x - 4, by - 4, 8, 8, PAL.trim_hi)
 		px.rect(x - 1, by - 3, 2, 4, PAL_DARK.black); px.rect(x - 1, by + 2, 2, 1, PAL_DARK.black)
+
+# ---- pixelfx effects (MIT, github.com/patch-gg/pixelfx; packed by tools/fx/pack_pixelfx.py) ----
+
+var fx_meta := {}
+var fx_tex := {}
+
+func _load_fx() -> void:
+	var f := FileAccess.open("res://assets/data/fx.json", FileAccess.READ)
+	if f == null: return
+	fx_meta = JSON.parse_string(f.get_as_text())
+	for k in fx_meta: fx_tex[k] = load("res://assets/fx/%s.png" % k)
+
+## One frame of an effect: its pivot lands on (x, ground + y), or on the hero it is pinned to.
+func _vfx(v: Dictionary, gy: float) -> void:
+	var m: Dictionary = fx_meta.get(v.name, {})
+	var t: Texture2D = fx_tex.get(v.name)
+	if m.is_empty() or t == null: return
+	var i := int(v.t * float(m.fps))
+	if i >= int(m.n): return
+	var c := int(m.cols)
+	var src := Rect2((i % c) * m.w, (i / c) * m.h, m.w, m.h)
+	var x: float = hero_x(v.hero) if v.hero != "" else v.x
+	draw_texture_rect_region(t, Rect2(roundf(x - m.px), roundf(gy + v.y - m.py), m.w, m.h), src)
 
 ## The cut-in when an ultimate fires: a navy band sweeps in with the hero's face and the move's name.
 func _draw_cutin() -> void:

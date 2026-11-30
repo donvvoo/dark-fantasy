@@ -1,0 +1,72 @@
+{
+ "hit": {
+  "w": 91,
+  "h": 81,
+  "cols": 14,
+  "n": 14,
+  "fps": 15,
+  "px": 47,
+  "py": 66,
+  "src": "impacts/blunt-hit"
+ },
+ "crit": {
+  "w": 173,
+  "h": 131,
+  "cols": 11,
+  "n": 13,
+  "fps": 15,
+  "px": 77,
+  "py": 102,
+  "src": "impacts/crit-hit"
+ },
+ "poof": {
+  "w": 91,
+  "h": 76,
+  "cols": 14,
+  "n": 14,
+  "fps": 15,
+  "px": 43,
+  "py": 65,
+  "src": "spawn/poof"
+ },
+ "boom": {
+  "w": 214,
+  "h": 212,
+  "cols": 9,
+  "n": 30,
+  "fps": 15,
+  "px": 103,
+  "py": 169,
+  "src": "explosions/small-explosion"
+ },
+ "smite": {
+  "w": 179,
+  "h": 174,
+  "cols": 11,
+  "n": 26,
+  "fps": 15,
+  "px": 90,
+  "py": 146,
+  "src": "holy/smite"
+ },
+ "meteor": {
+  "w": 257,
+  "h": 220,
+  "cols": 7,
+  "n": 40,
+  "fps": 15,
+  "px": 148,
+  "py": 196,
+  "src": "fire/meteor"
+ },
+ "bless": {
+  "w": 52,
+  "h": 126,
+  "cols": 30,
+  "n": 30,
+  "fps": 15,
+  "px": 26,
+  "py": 108,
+  "src": "holy/blessing"
+ }
+}

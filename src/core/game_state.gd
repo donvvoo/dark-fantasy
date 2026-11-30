@@ -220,7 +220,7 @@ func fresh_run(keep: Dictionary = {}) -> Dictionary:
 		"beatGoal": false, "playTime": 0.0, "saveT": 0.0, "dayT": 0.0, "away": null, "questView": "daily",
 		"daily": {"day": "", "prog": {}, "claimed": {}, "bonus": false}, "attend": {"last": "", "idx": 0}, "ach": {},
 		"stats": {"kills": 0, "bossKills": 0, "taps": 0, "ups": 0, "casts": 0, "dungeons": 0},
-		"impacts": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
+		"impacts": [], "vfx": [], "shake": 0.0, "hitstop": 0.0, "combo": 0, "comboT": 0.0,
 		"exped": {}, "story": [], "storyQ": [], "pets": {}, "pet": null, "eggs": 0, "tut": 0, "shards": 0, "relicLv": {}, "relicSel": 0, "wdayWins": 0,
 		"advView": "dungeon", "relics": [], "wdayTickets": int(tune("wdayTickets")), "wdayDay": "", "tower": 1,
 		"ult": {"knight": 0.0, "archer": 0.0, "cleric": 0.0, "pyro": 0.0}, "cutin": null,
@@ -672,6 +672,12 @@ func damage(n: float, crit: bool, color: Color, at_x: float) -> void:
 	if e.hp <= 0: kill_enemy(at_x)
 
 ## Screen shake (pixels) and hit stop (seconds); the strongest request wins.
+## A pixelfx effect (assets/fx, see assets/data/fx.json) at screen x and y above the ground line;
+## `hero` pins it to a hero instead. The screen plays it; it is dropped after VFX_MAX_T seconds.
+const VFX_MAX_T := 3.0
+func vfx(name: String, x: float, y: float, hero: String = "") -> void:
+	state.vfx.append({"name": name, "x": x, "y": y, "hero": hero, "t": 0.0})
+
 func feel(shake: float, stop: float) -> void:
 	state.shake = maxf(state.shake, shake)
 	state.hitstop = maxf(state.hitstop, stop)
@@ -679,6 +685,7 @@ func feel(shake: float, stop: float) -> void:
 func kill_enemy(at_x: float) -> void:
 	var e: Dictionary = state.enemy
 	e.dead = 0.001
+	vfx("boom" if e.boss else "poof", at_x, 0.0)
 	if e.boss: feel(tune("shakeBoss"), tune("hitstopBoss"))
 	else: feel(tune("shakeKill"), tune("hitstopKill"))
 	for i in 8:
@@ -1031,6 +1038,7 @@ func evolve(i: int) -> void:
 	state.stars[h.id] = n.star
 	var lines := ["별 %d개 · 피해 x%s" % [n.star, fmt(star_mult(h.id))]]
 	if costume_tier(h.id) != before: lines.append("새 의상: " + COSTUMES[h.id][costume_tier(h.id)])
+	vfx("bless", 0.0, 0.0, h.id)
 	popup(h.name + " 진화!", lines, C_SOUL)
 	sfx("evolve")
 
@@ -1119,10 +1127,12 @@ func fire_ult(id: String, enemy_x: float) -> bool:
 				state.shots.append({"kind": "fall", "x0": enemy_x + rng.randf_range(-36, 36), "y0": -260.0 - i * 24.0, "x1": enemy_x + rng.randf_range(-12, 12), "y1": -24.0,
 					"arc": 0.0, "t": 0.0, "dur": 0.22 + i * 0.05, "dmg": dps * tune("rainPower"), "color": C_GOOD})
 		"cleric":
+			vfx("smite", enemy_x, 0.0)
 			state.buffs.sanct = tune("sanctTime") * tune("ultCleric")
 			state.fx.append({"kind": "sanct", "t": 0.0})
 			if targetable(): damage(dps * 2.0, false, C_HOLY, enemy_x)
 		"pyro":
+			vfx("meteor", enemy_x, 0.0)
 			damage(dps * tune("ultPyro"), true, C_EMBER, enemy_x)
 			state.buffs.burn = 5.0
 			state.fx.append({"kind": "storm", "t": 0.0})
@@ -1319,7 +1329,7 @@ func _fix_numbers() -> void:
 	for k in state.pets: state.pets[k] = int(state.pets[k])
 	state.eggs = int(state.eggs)
 	for k in state.ult: state.ult[k] = float(state.ult[k])
-	state.impacts = []; state.shake = 0.0; state.hitstop = 0.0; state.combo = 0; state.comboT = 0.0
+	state.impacts = []; state.vfx = []; state.shake = 0.0; state.hitstop = 0.0; state.combo = 0; state.comboT = 0.0
 	state.cutin = null
 	for k in state.daily.prog: state.daily.prog[k] = int(state.daily.prog[k])
 
@@ -1466,6 +1476,8 @@ func step(dt: float, hero_x: Callable, enemy_x: float) -> void:
 	state.sparks = state.sparks.filter(func(p): return p.t < (0.45 if p.get("pillar", false) else 0.2 if p.get("slash", false) else 0.7))
 	for im in state.impacts: im.t += dt
 	state.impacts = state.impacts.filter(func(im): return im.t < 0.28)
+	for v in state.vfx: v.t += dt
+	state.vfx = state.vfx.filter(func(v): return v.t < VFX_MAX_T)
 	if state.comboT > 0:
 		state.comboT -= dt
 		if state.comboT <= 0: state.combo = 0
@@ -1494,6 +1506,7 @@ func tap_attack(enemy_x: float, auto: bool = false) -> void:
 		state.comboT = tune("comboWindow")
 		feel(tune("shakeTap"), tune("hitstopTap"))
 	var crit := rng.randf() < crit_chance()
+	if targetable(): vfx("crit" if crit else "hit", enemy_x + rng.randf_range(-6, 6), -26.0)
 	damage(dmg * 3.0 if crit else dmg, crit, C_TORCH_HI if crit else C_INK, enemy_x)
 	state.anim.knight = tune("attackAnimTime")
 	state.sparks.append({"x": enemy_x, "y": -30.0, "vx": 0.0, "vy": 0.0, "t": 0.0, "slash": true})
