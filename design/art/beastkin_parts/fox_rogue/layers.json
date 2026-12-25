@@ -1,0 +1,8 @@
+{
+  "canvas": [32, 32],
+  "layer_order_back_to_front": ["legs", "torso", "arm_left", "arm_right", "dagger_left", "dagger_right", "tail", "cloak", "face", "mask", "hair", "ears"],
+  "skins": {
+    "base": "원본 여우",
+    "skin_snowfox": "눈여우"
+  }
+}
